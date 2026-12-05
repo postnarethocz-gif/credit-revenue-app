@@ -206,18 +206,24 @@
     <div class="net-status-bar no-print">
       <div><i class="bi bi-hdd-fill"></i> <span id="entryDateBanner">โหมดทำงาน: กรุณาเลือก "วันที่บันทึก (ระบุวัน)" ก่อนกรอกข้อมูลครับ</span></div>
       <div class="d-flex flex-wrap gap-3">
+        <small id="activeActorBadge">ผู้กรอก: ยังไม่ได้ระบุ</small>
         <small id="sheetSyncStatus">Google Sheet: ยังไม่ได้ตั้งค่า URL</small>
         <small id="dbRecordCount">ข้อมูลในระบบ: 0 รายการ</small>
       </div>
     </div>
 
     <div class="row g-3 mb-3 bg-light p-3 rounded-3 border no-print">
+      <div class="col-md-2">
+        <label class="form-label fw-bold mb-1 fs-6 text-success"><i class="bi bi-person-badge"></i> ผู้กรอก / บัญชี *</label>
+        <input type="text" class="form-control form-control-lg fw-bold border-success" id="actorName" placeholder="เช่น เธียรชัย / เครื่อง 1" oninput="onActorNameChanged()">
+        <small class="text-muted">บันทึกประวัติลง Sheet</small>
+      </div>
       <div class="col-md-3">
         <label class="form-label fw-bold mb-1 fs-6 text-danger">1. วันที่บันทึก (ระบุวัน) *</label>
         <input type="date" class="form-control form-control-lg fw-bold border-danger" id="entryDate" onchange="onEntryDateChanged()">
         <small class="text-muted" id="entryDateHint">ต้องเลือกวันก่อนจึงจะกรอก/บันทึก/Import ได้</small>
       </div>
-      <div class="col-md-5">
+      <div class="col-md-4">
         <label class="form-label fw-bold mb-1 fs-6 text-dark">2. หน่วยงานผู้ส่ง / โหลดข้อมูลเพื่อแก้ไข</label>
         <div class="input-group">
           <select class="form-select form-select-lg fw-bold" id="licenseNo" onchange="autoFillAgency()">
@@ -226,8 +232,8 @@
           <button class="btn btn-warning fw-bold px-3 text-dark" type="button" onclick="loadDataForEdit()" title="โหลดข้อมูลเดิมมาแก้ไข"><i class="bi bi-pencil-square"></i> โหลดแก้ไข</button>
         </div>
       </div>
-      <div class="col-md-4">
-        <label class="form-label fw-bold mb-1 fs-6 text-primary">3. ประเภทรายงาน &amp; ตัวกรองรายงาน</label>
+      <div class="col-md-3">
+        <label class="form-label fw-bold mb-1 fs-6 text-primary">3. ประเภทรายงาน</label>
         <div class="input-group">
           <select class="form-select form-select-lg fw-bold text-primary" id="reportType" onchange="toggleReportInput()">
             <option value="daily">📅 รายงานประจำวัน (แนวนอน)</option>
@@ -361,6 +367,7 @@
 
   <script>
     const GS_URL_STORAGE_KEY = 'gsCreditWebAppUrl';
+    const ACTOR_STORAGE_KEY = 'gsCreditActorName';
 
     function safeStorageGet(key, fallback = null) {
       try {
@@ -389,6 +396,70 @@
       } catch (e) {
         return fallback;
       }
+    }
+
+    function getActorName() {
+      const inp = document.getElementById('actorName');
+      const fromInput = inp ? String(inp.value || '').trim() : '';
+      if (fromInput) return fromInput;
+      return String(safeStorageGet(ACTOR_STORAGE_KEY, '') || '').trim();
+    }
+
+    function updateActorBadge() {
+      const el = document.getElementById('activeActorBadge');
+      if (!el) return;
+      const name = getActorName();
+      el.textContent = name ? `ผู้กรอก: ${name}` : 'ผู้กรอก: ยังไม่ได้ระบุ';
+    }
+
+    function onActorNameChanged() {
+      const inp = document.getElementById('actorName');
+      const val = inp ? String(inp.value || '').trim() : '';
+      safeStorageSet(ACTOR_STORAGE_KEY, val);
+      updateActorBadge();
+    }
+
+    function initActorInput() {
+      const saved = String(safeStorageGet(ACTOR_STORAGE_KEY, '') || '').trim();
+      const inp = document.getElementById('actorName');
+      if (inp && saved) inp.value = saved;
+      updateActorBadge();
+    }
+
+    async function requireActorName(actionText = 'ส่งข้อมูล') {
+      const current = getActorName();
+      if (current) return current;
+
+      const res = await Swal.fire({
+        title: 'กรุณาระบุ "ผู้กรอก / บัญชี"',
+        html: `<p class="small text-muted text-start mb-2">กรอกชื่อหรือรหัสผู้ใช้งานของเครื่องนี้ก่อน${actionText} เพื่อให้ระบบบันทึกประวัติได้ว่าใครทำรายการเมื่อไหร่ครับ</p>
+               <input id="swalActorInput" type="text" class="form-control fw-bold" placeholder="เช่น เธียรชัย / เคาน์เตอร์ 3">`,
+        showCancelButton: true,
+        confirmButtonText: 'บันทึกชื่อผู้กรอก',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#059669',
+        preConfirm: () => {
+          const v = (document.getElementById('swalActorInput')?.value || '').trim();
+          if (!v) {
+            Swal.showValidationMessage('กรุณากรอกชื่อหรือรหัสผู้กรอกด้วยครับ');
+            return false;
+          }
+          return v;
+        }
+      });
+
+      if (!res.isConfirmed || !res.value) return '';
+      const inp = document.getElementById('actorName');
+      if (inp) inp.value = res.value;
+      safeStorageSet(ACTOR_STORAGE_KEY, res.value);
+      updateActorBadge();
+      return res.value;
+    }
+
+    function formatNowClientTime() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
     function hasErrorText(val) {
@@ -500,13 +571,16 @@
       }
     }
 
-    async function pushRecordsToGoogleSheetWithProgress(records, actionType = 'upsert') {
+    async function pushRecordsToGoogleSheetWithProgress(records, actionType = 'upsert', actorOverride = '') {
       const url = getSheetUrl();
       if (!url) return { ok: false, reason: 'no-url', sent: 0 };
       if (!navigator.onLine) return { ok: false, reason: 'offline', sent: 0 };
 
+      const actorName = String(actorOverride || getActorName() || '').trim();
+      const clientTime = formatNowClientTime();
+
       const list = (Array.isArray(records) ? records : [])
-        .map(calculateTotalsForRecord)
+        .map(r => calculateTotalsForRecord({ ...r, actorName: r.actorName || actorName }))
         .filter(isCleanRecordForSheet);
 
       if (list.length === 0) return { ok: false, reason: 'empty', sent: 0 };
@@ -519,7 +593,7 @@
 
       showPercentProgressAlert(
         actionType === 'delete' ? 'กำลังส่งคำสั่งลบข้อมูลไป Google Sheet...' : 'กำลังอัปโหลดข้อมูลไป Google Sheet...',
-        actionType === 'delete' ? 'ส่งรายการที่ต้องการลบไปยัง Web App' : 'ส่งข้อมูลเงินเชื่อไปยัง Web App'
+        `ผู้กรอก: ${actorName || '-'} | เวลาเครื่อง: ${clientTime}`
       );
       updatePercentProgressAlert(0, list.length, `0 / ${list.length} รายการ (0%)`);
 
@@ -527,8 +601,8 @@
       for (let c = 0; c < chunks.length; c++) {
         const batch = chunks[c];
         const payload = actionType === 'delete'
-          ? { action: 'delete', records: batch, deleteKeys: batch.map(r => `${r.entryDate}__${normalizeLicense(r.licenseNo)}`) }
-          : { action: 'upsert', records: batch };
+          ? { action: 'delete', actorName, clientTime, records: batch, deleteKeys: batch.map(r => `${r.entryDate}__${normalizeLicense(r.licenseNo)}`) }
+          : { action: 'upsert', actorName, clientTime, records: batch };
 
         await fetch(url, {
           method: 'POST',
@@ -541,7 +615,7 @@
         updatePercentProgressAlert(sentCount, list.length, `${sentCount} / ${list.length} รายการ`);
       }
 
-      updateSheetStatusLabel(`Google Sheet: ${actionType === 'delete' ? 'ส่งลบ' : 'ส่ง'}ล่าสุด ${new Date().toLocaleTimeString('th-TH')} (${sentCount} รายการ)`);
+      updateSheetStatusLabel(`Google Sheet: ${actionType === 'delete' ? 'ส่งลบ' : 'ส่ง'}ล่าสุด ${new Date().toLocaleTimeString('th-TH')} โดย ${actorName || '-'} (${sentCount} รายการ)`);
       return { ok: true, sent: sentCount };
     }
 
@@ -556,9 +630,12 @@
         return;
       }
 
+      const actorName = await requireActorName('ส่งข้อมูลขึ้น Sheet');
+      if (!actorName) return;
+
       const rawDb = safeStorageParseJson('localCreditDb', []);
       const db = (Array.isArray(rawDb) ? rawDb : [])
-        .map(calculateTotalsForRecord)
+        .map(r => calculateTotalsForRecord({ ...r, actorName }))
         .filter(isCleanRecordForSheet);
       if (db.length === 0) {
         Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลที่ถูกต้องสำหรับส่งขึ้น Sheet', text: 'ไม่พบรายการที่พร้อมส่งครับ' });
@@ -566,8 +643,8 @@
       }
 
       try {
-        const res = await pushRecordsToGoogleSheetWithProgress(db, 'upsert');
-        Swal.fire({ icon: 'success', title: 'ส่งข้อมูลไป Google Sheet ครบ 100%', text: `ส่งทั้งหมด ${res.sent} รายการเรียบร้อยครับ` });
+        const res = await pushRecordsToGoogleSheetWithProgress(db, 'upsert', actorName);
+        Swal.fire({ icon: 'success', title: 'ส่งข้อมูลไป Google Sheet ครบ 100%', text: `ส่งทั้งหมด ${res.sent} รายการ โดย "${actorName}" เรียบร้อยครับ` });
       } catch (err) {
         Swal.fire({ icon: 'error', title: 'ส่งข้อมูลไม่สำเร็จ', text: err.message });
       }
@@ -650,8 +727,11 @@
           return;
         }
 
+        const actorName = await requireActorName('ลบข้อมูลบน Google Sheet');
+        if (!actorName) return;
+
         try {
-          const sheetRes = await pushRecordsToGoogleSheetWithProgress(targets, 'delete');
+          const sheetRes = await pushRecordsToGoogleSheetWithProgress(targets, 'delete', actorName);
           safeStorageSet('localCreditDb', JSON.stringify(remainingDb));
           updateRecordCountBadge();
           if (document.getElementById('reportSection').style.display !== 'none') {
@@ -659,7 +739,7 @@
           }
 
           const sheetMsg = sheetRes.ok
-            ? `ส่งคำสั่งลบไป Google Sheet แล้ว (${sheetRes.sent} รายการ)`
+            ? `ส่งคำสั่งลบไป Google Sheet แล้ว (${sheetRes.sent} รายการ | ผู้ทำรายการ: ${actorName})`
             : 'ไม่ได้ส่งคำสั่งลบไป Sheet (ยังไม่ได้ตั้งค่า URL หรือออฟไลน์ — ลบเฉพาะในเครื่องแล้วครับ)';
 
           Swal.fire({
@@ -762,8 +842,10 @@
       setupEnterNavigation();
     }
 
-    function handleImportButtonClick() {
+    async function handleImportButtonClick() {
       if (!requireSelectedEntryDate('Import ข้อมูล')) return;
+      const actorName = await requireActorName('Import ข้อมูล');
+      if (!actorName) return;
       document.getElementById('excelFileInput').click();
     }
 
@@ -833,7 +915,8 @@
         lcDomPrice: b.lcDomPrice + a.lcDomPrice,
         lcInterQty: b.lcInterQty + a.lcInterQty,
         lcInterPrice: b.lcInterPrice + a.lcInterPrice,
-        breakdown: a.breakdown || b.breakdown || null
+        breakdown: a.breakdown || b.breakdown || null,
+        actorName: a.actorName || b.actorName || getActorName()
       });
     }
 
@@ -922,7 +1005,8 @@
         lcDomQty: ldQ, lcDomPrice: ldP, lcInterQty: liQ, lcInterPrice: liP,
         totalQty,
         totalAmount,
-        breakdown: (parsedBreakdown && typeof parsedBreakdown === 'object') ? parsedBreakdown : null
+        breakdown: (parsedBreakdown && typeof parsedBreakdown === 'object') ? parsedBreakdown : null,
+        actorName: String(item.actorName || '').trim()
       };
     }
 
@@ -1458,7 +1542,7 @@
       Swal.fire({ icon: 'success', title: 'โหลดข้อมูลสำเร็จ', text: `วันที่ ${formatThaiDateLabel(entryDate)} — คืนค่าแต่ละรายการครบถ้วนแล้วครับ`, timer: 1800, showConfirmButton: false });
     }
 
-    function gatherFormData() {
+    function gatherFormData(actorName = '') {
       let eeQ=0, eeP=0, ebQ=0, ebP=0, rgQ=0, rgP=0, ecQ=0, ecP=0, riQ=0, riP=0, pcQ=0, pcP=0, weQ=0, weP=0, wbQ=0, wbP=0, ldQ=0, ldP=0, liQ=0, liP=0;
       const breakdown = {
         ee: [], eb: [], rg: [], ec: [], ri: [],
@@ -1515,20 +1599,24 @@
         regDomQty: rgQ, regDomPrice: rgP, ecoQty: ecQ, ecoPrice: ecP, rInterQty: riQ, rInterPrice: riP,
         parcelQty: pcQ, parcelPrice: pcP, emsWorldEnvQty: weQ, emsWorldEnvPrice: weP, emsWorldBoxQty: wbQ, emsWorldBoxPrice: wbP,
         lcDomQty: ldQ, lcDomPrice: ldP, lcInterQty: liQ, lcInterPrice: liP,
-        breakdown
+        breakdown,
+        actorName: actorName || getActorName()
       });
     }
 
-    function preSubmitData() {
+    async function preSubmitData() {
       const entryDate = requireSelectedEntryDate('บันทึกข้อมูล');
       if (!entryDate) return;
+
+      const actorName = await requireActorName('บันทึกข้อมูล');
+      if (!actorName) return;
 
       const licenseNo = normalizeLicense(document.getElementById('licenseNo').value);
       if (!licenseNo || !isValidLicenseNo(licenseNo)) {
         Swal.fire({ icon: 'error', title: 'กรุณาเลือกหน่วยงาน', text: 'โปรดเลือกหน่วยงานผู้ส่งที่ถูกต้องก่อนบันทึกครับ', confirmButtonColor: '#2563eb' });
         return;
       }
-      const formData = gatherFormData();
+      const formData = gatherFormData(actorName);
       if (formData.totalAmount === 0 && formData.totalQty === 0) {
         Swal.fire({ icon: 'warning', title: 'ยังไม่ได้กรอกตัวเลข', text: 'กรุณากรอกข้อมูลจำนวนชิ้นหรือยอดเงินอย่างน้อย 1 รายการครับ', confirmButtonColor: '#d97706' });
         return;
@@ -1543,6 +1631,7 @@
         Swal.fire({
           title: '⚠️ พบข้อมูลเดิมในระบบแล้ว!',
           html: `<div class="text-start small">
+            <div><b>ผู้กรอก:</b> ${actorName}</div>
             <div><b>วันที่บันทึก:</b> ${formatThaiDateLabel(entryDate)}</div>
             <div><b>หน่วยงาน:</b> ${formatDisplayLicense(licenseNo)} - ${formData.agencyName}</div>
             <hr class="my-2">
@@ -1556,17 +1645,19 @@
         }).then((result) => {
           if (result.isConfirmed) {
             db[existingIndex] = formData;
-            saveLocalAndFinish(db, formData, 'เขียนทับข้อมูลเดิม');
+            saveLocalAndFinish(db, formData, 'เขียนทับข้อมูลเดิม', actorName);
           } else if (result.isDenied) {
             const merged = mergeRecordValues(ex, formData);
+            merged.actorName = actorName;
             db[existingIndex] = merged;
-            saveLocalAndFinish(db, merged, 'บวกเพิ่มจากข้อมูลเดิม');
+            saveLocalAndFinish(db, merged, 'บวกเพิ่มจากข้อมูลเดิม', actorName);
           }
         });
       } else {
         Swal.fire({
           title: 'ยืนยันการบันทึกข้อมูล?',
           html: `<div class="text-start small">
+            <div><b>ผู้กรอก:</b> ${actorName}</div>
             <div><b>วันที่บันทึก:</b> ${formatThaiDateLabel(entryDate)}</div>
             <div><b>หน่วยงาน:</b> ${formatDisplayLicense(licenseNo)} - ${formData.agencyName}</div>
             <div><b>จำนวนชิ้น:</b> ${safeFormat(formData.totalQty)} ชิ้น | <b>ยอดรวม:</b> ${safeFormat(formData.totalAmount)} ฿</div>
@@ -1579,22 +1670,23 @@
         }).then((result) => {
           if (result.isConfirmed) {
             db.push(formData);
-            saveLocalAndFinish(db, formData, 'บันทึกข้อมูลใหม่');
+            saveLocalAndFinish(db, formData, 'บันทึกข้อมูลใหม่', actorName);
           }
         });
       }
     }
 
-    async function saveLocalAndFinish(db, savedRecord, modeText = 'บันทึกข้อมูลแล้ว') {
+    async function saveLocalAndFinish(db, savedRecord, modeText = 'บันทึกข้อมูลแล้ว', actorName = '') {
       safeStorageSet('localCreditDb', JSON.stringify(db));
       if (savedRecord && isCleanRecordForSheet(savedRecord)) {
-        await pushRecordsToGoogleSheetWithProgress([savedRecord], 'upsert').catch(() => {});
+        await pushRecordsToGoogleSheetWithProgress([savedRecord], 'upsert', actorName || getActorName()).catch(() => {});
       }
       const savedDate = savedRecord?.entryDate || getSelectedEntryDate();
       Swal.fire({
         icon: 'success',
         title: modeText,
         html: `<div class="small">
+          <div>ผู้กรอก: <b>${actorName || getActorName() || '-'}</b></div>
           <div>บันทึกลงวันที่: <b>${formatThaiDateLabel(savedDate)}</b></div>
           <div>ยอดรวมรายการนี้: <b>${safeFormat(savedRecord?.totalQty)}</b> ชิ้น / <b>${safeFormat(savedRecord?.totalAmount)}</b> ฿</div>
           <div class="text-muted mt-1">${getSheetUrl() ? 'บันทึกลงเครื่องและส่งไป Google Sheet แล้ว' : 'บันทึกลงเครื่องเรียบร้อยครับ'}</div>
@@ -1630,10 +1722,11 @@
       return { nextDb, affectedRecords };
     }
 
-    async function commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, modeLabel, importDate) {
+    async function commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, modeLabel, importDate, actorName = '') {
       safeStorageSet('localCreditDb', JSON.stringify(nextDb));
+      const cleanActor = String(actorName || getActorName() || '').trim();
       if (affectedRecords.length > 0) {
-        await pushRecordsToGoogleSheetWithProgress(affectedRecords, 'upsert').catch(() => {});
+        await pushRecordsToGoogleSheetWithProgress(affectedRecords, 'upsert', cleanActor).catch(() => {});
       }
       updateRecordCountBadge();
 
@@ -1644,6 +1737,7 @@
         icon: 'success',
         title: `Import สำเร็จ (${modeLabel})`,
         html: `<div class="small">
+          <div>ผู้กรอก: <b>${cleanActor || '-'}</b></div>
           <div>บันทึกลงวันที่: <b>${formatThaiDateLabel(importDate)}</b></div>
           <div>ประมวลผล <b>${importedAggList.length}</b> หน่วยงาน${skippedErrorRows > 0 ? ` (ข้ามแถว #ERROR! ${skippedErrorRows} แถว)` : ''}</div>
           <div>ยอดจากไฟล์ที่นำเข้า: <b>${safeFormat(totalQty)}</b> ชิ้น / <b>${safeFormat(totalAmt)}</b> บาท</div>
@@ -1653,16 +1747,21 @@
       fetchReport();
     }
 
-    function triggerExcelImportCheck(input) {
+    async function triggerExcelImportCheck(input) {
       const importDate = requireSelectedEntryDate('Import ข้อมูล');
       if (!importDate) {
         input.value = '';
         return;
       }
-      processExcelImport(input, importDate);
+      const actorName = await requireActorName('Import ข้อมูล');
+      if (!actorName) {
+        input.value = '';
+        return;
+      }
+      processExcelImport(input, importDate, actorName);
     }
 
-    function processExcelImport(input, forcedImportDate = '') {
+    function processExcelImport(input, forcedImportDate = '', forcedActorName = '') {
       const file = input.files[0];
       if (!file) return;
       const importDate = forcedImportDate || requireSelectedEntryDate('Import ข้อมูล');
@@ -1670,6 +1769,7 @@
         input.value = '';
         return;
       }
+      const actorName = forcedActorName || getActorName();
       const isCsv = file.name.toLowerCase().endsWith('.csv');
       const reader = new FileReader();
       reader.onload = function(e) {
@@ -1761,7 +1861,8 @@
               rInterQty: riQ, rInterPrice: riP, parcelQty: pcQ, parcelPrice: pcP,
               emsWorldEnvQty: weQ, emsWorldEnvPrice: weP, emsWorldBoxQty: wbQ, emsWorldBoxPrice: wbP,
               lcDomQty: ldQ, lcDomPrice: ldP, lcInterQty: liQ, lcInterPrice: liP,
-              breakdown
+              breakdown,
+              actorName
             });
 
             if ((item.totalAmount > 0 || item.totalQty > 0) && isCleanRecordForSheet(item)) {
@@ -1814,6 +1915,7 @@
             Swal.fire({
               title: '⚠️ พบข้อมูลเดิมในระบบ!',
               html: `<div class="text-start small">
+                <div><b>ผู้กรอก:</b> ${actorName || '-'}</div>
                 <div><b>วันที่ Import:</b> ${formatThaiDateLabel(importDate)}</div>
                 <div><b>หน่วยงานที่มีข้อมูลเดิมซ้ำ:</b> ${existingMatches.length} แห่ง (จากทั้งหมด ${importedAggList.length} แห่งในไฟล์)</div>
                 <hr class="my-2">
@@ -1832,15 +1934,15 @@
             }).then((res) => {
               if (res.isConfirmed) {
                 const { nextDb, affectedRecords } = applyImportedRecordsToDb(db, importedAggList, 'overwrite');
-                commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'เขียนทับข้อมูลเดิม', importDate);
+                commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'เขียนทับข้อมูลเดิม', importDate, actorName);
               } else if (res.isDenied) {
                 const { nextDb, affectedRecords } = applyImportedRecordsToDb(db, importedAggList, 'accumulate');
-                commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'บวกเพิ่มจากข้อมูลเดิม', importDate);
+                commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'บวกเพิ่มจากข้อมูลเดิม', importDate, actorName);
               }
             });
           } else {
             const { nextDb, affectedRecords } = applyImportedRecordsToDb(db, importedAggList, 'overwrite');
-            commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'เพิ่มข้อมูลใหม่', importDate);
+            commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'เพิ่มข้อมูลใหม่', importDate, actorName);
           }
 
           input.value = '';
@@ -2371,6 +2473,7 @@
     }
 
     migrateLocalDb();
+    initActorInput();
     initAgencyDropdown();
     initMonthDropdown();
     initForm();
