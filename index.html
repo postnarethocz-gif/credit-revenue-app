@@ -206,7 +206,7 @@
     <div class="net-status-bar no-print">
       <div><i class="bi bi-hdd-fill"></i> <span id="entryDateBanner">โหมดทำงาน: กรุณาเลือก "วันที่บันทึก (ระบุวัน)" ก่อนกรอกข้อมูลครับ</span></div>
       <div class="d-flex flex-wrap gap-3">
-        <small id="activeActorBadge">ผู้กรอก: ยังไม่ได้ระบุ</small>
+        <small id="activeActorBadge">ผู้กรอกปัจจุบัน: ยังไม่ได้ระบุ</small>
         <small id="sheetSyncStatus">Google Sheet: ยังไม่ได้ตั้งค่า URL</small>
         <small id="dbRecordCount">ข้อมูลในระบบ: 0 รายการ</small>
       </div>
@@ -215,8 +215,11 @@
     <div class="row g-3 mb-3 bg-light p-3 rounded-3 border no-print">
       <div class="col-md-2">
         <label class="form-label fw-bold mb-1 fs-6 text-success"><i class="bi bi-person-badge"></i> ผู้กรอก / บัญชี *</label>
-        <input type="text" class="form-control form-control-lg fw-bold border-success" id="actorName" placeholder="เช่น เธียรชัย / เครื่อง 1" oninput="onActorNameChanged()">
-        <small class="text-muted">บันทึกประวัติลง Sheet</small>
+        <div class="input-group">
+          <input type="text" class="form-control form-control-lg fw-bold border-success" id="actorName" placeholder="ระบุชื่อผู้กรอก" oninput="onActorNameChanged()">
+          <button class="btn btn-outline-success fw-bold" type="button" onclick="promptActorModal(true)" title="เปลี่ยนชื่อผู้กรอก"><i class="bi bi-arrow-repeat"></i></button>
+        </div>
+        <small class="text-muted">ถามใหม่ทุกครั้งที่เปิดเว็บ</small>
       </div>
       <div class="col-md-3">
         <label class="form-label fw-bold mb-1 fs-6 text-danger">1. วันที่บันทึก (ระบุวัน) *</label>
@@ -369,6 +372,13 @@
     const GS_URL_STORAGE_KEY = 'gsCreditWebAppUrl';
     const ACTOR_STORAGE_KEY = 'gsCreditActorName';
 
+    // แก้ไข/เพิ่มรายชื่อผู้ใช้งานในทีมตรงนี้ เพื่อให้เลือกกดง่ายๆ ไม่ต้องพิมพ์ซ้ำ
+    const TEAM_ACTORS = [
+      'นายเธียรชัย เสนาสี',
+      'เคาน์เตอร์ 3 (กะเช้า)',
+      'เคาน์เตอร์ 3 (กะบ่าย)'
+    ];
+
     function safeStorageGet(key, fallback = null) {
       try {
         const raw = localStorage.getItem(key);
@@ -400,48 +410,49 @@
 
     function getActorName() {
       const inp = document.getElementById('actorName');
-      const fromInput = inp ? String(inp.value || '').trim() : '';
-      if (fromInput) return fromInput;
-      return String(safeStorageGet(ACTOR_STORAGE_KEY, '') || '').trim();
+      return inp ? String(inp.value || '').trim() : '';
     }
 
     function updateActorBadge() {
       const el = document.getElementById('activeActorBadge');
       if (!el) return;
       const name = getActorName();
-      el.textContent = name ? `ผู้กรอก: ${name}` : 'ผู้กรอก: ยังไม่ได้ระบุ';
+      el.textContent = name ? `ผู้กรอกปัจจุบัน: ${name}` : 'ผู้กรอกปัจจุบัน: ยังไม่ได้ระบุ';
     }
 
     function onActorNameChanged() {
-      const inp = document.getElementById('actorName');
-      const val = inp ? String(inp.value || '').trim() : '';
-      safeStorageSet(ACTOR_STORAGE_KEY, val);
       updateActorBadge();
     }
 
-    function initActorInput() {
-      const saved = String(safeStorageGet(ACTOR_STORAGE_KEY, '') || '').trim();
-      const inp = document.getElementById('actorName');
-      if (inp && saved) inp.value = saved;
-      updateActorBadge();
-    }
-
-    async function requireActorName(actionText = 'ส่งข้อมูล') {
-      const current = getActorName();
-      if (current) return current;
+    async function promptActorModal(allowCancel = false, actionText = 'เริ่มใช้งาน') {
+      const optionsHtml = TEAM_ACTORS.map(name => `<option value="${name}">${name}</option>`).join('');
 
       const res = await Swal.fire({
-        title: 'กรุณาระบุ "ผู้กรอก / บัญชี"',
-        html: `<p class="small text-muted text-start mb-2">กรอกชื่อหรือรหัสผู้ใช้งานของเครื่องนี้ก่อน${actionText} เพื่อให้ระบบบันทึกประวัติได้ว่าใครทำรายการเมื่อไหร่ครับ</p>
-               <input id="swalActorInput" type="text" class="form-control fw-bold" placeholder="เช่น เธียรชัย / เคาน์เตอร์ 3">`,
-        showCancelButton: true,
-        confirmButtonText: 'บันทึกชื่อผู้กรอก',
+        title: 'ระบุชื่อ "ผู้กรอก / บัญชี" ประจำรอบนี้',
+        html: `
+          <p class="small text-muted text-start mb-2">เครื่องนี้ใช้ร่วมกันหลายคน กรุณาเลือกหรือพิมพ์ชื่อผู้กรอกก่อน${actionText}ครับ</p>
+          <div class="mb-2 text-start">
+            <label class="form-label small fw-bold mb-1">1. เลือกจากรายชื่อด่วน (ถ้ามี)</label>
+            <select id="swalActorSelect" class="form-select fw-bold" onchange="document.getElementById('swalActorInput').value = this.value">
+              <option value="">-- เลือกรายชื่อ หรือพิมพ์เองด้านล่าง --</option>
+              ${optionsHtml}
+            </select>
+          </div>
+          <div class="text-start">
+            <label class="form-label small fw-bold mb-1">2. ชื่อ / รหัสผู้กรอกที่จะบันทึก</label>
+            <input id="swalActorInput" type="text" class="form-control fw-bold border-success" placeholder="เช่น เธียรชัย / เคาน์เตอร์ 3" value="${getActorName()}">
+          </div>
+        `,
+        allowOutsideClick: allowCancel,
+        allowEscapeKey: allowCancel,
+        showCancelButton: allowCancel,
+        confirmButtonText: 'ยืนยันชื่อผู้กรอก',
         cancelButtonText: 'ยกเลิก',
         confirmButtonColor: '#059669',
         preConfirm: () => {
           const v = (document.getElementById('swalActorInput')?.value || '').trim();
           if (!v) {
-            Swal.showValidationMessage('กรุณากรอกชื่อหรือรหัสผู้กรอกด้วยครับ');
+            Swal.showValidationMessage('กรุณาเลือกหรือพิมพ์ชื่อผู้กรอกก่อนครับ');
             return false;
           }
           return v;
@@ -451,9 +462,24 @@
       if (!res.isConfirmed || !res.value) return '';
       const inp = document.getElementById('actorName');
       if (inp) inp.value = res.value;
-      safeStorageSet(ACTOR_STORAGE_KEY, res.value);
       updateActorBadge();
       return res.value;
+    }
+
+    async function requireActorName(actionText = 'ส่งข้อมูล') {
+      const current = getActorName();
+      if (current) return current;
+      return await promptActorModal(true, actionText);
+    }
+
+    function initActorInput() {
+      try { localStorage.removeItem(ACTOR_STORAGE_KEY); } catch (e) {}
+      const inp = document.getElementById('actorName');
+      if (inp) inp.value = '';
+      updateActorBadge();
+      setTimeout(() => {
+        promptActorModal(false, 'กรอกข้อมูล');
+      }, 250);
     }
 
     function formatNowClientTime() {
