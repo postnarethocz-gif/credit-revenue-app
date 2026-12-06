@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบบันทึกและสรุปรายได้เงินเชื่อ (Offline + Google Sheet Sync)</title>
+  <title>ระบบบันทึกและสรุปรายได้เงินเชื่อ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -13,65 +13,41 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
-      --bg-soft: #f4f7fb;
+      --bg-page: #f5f7fb;
       --card-bg: #ffffff;
-      --primary-pastel: #4f46e5;
-      --emerald-pastel: #059669;
       --border-soft: #e2e8f0;
     }
     * {
       font-family: 'Kanit', sans-serif;
     }
     body {
-      background: var(--bg-soft);
+      background: var(--bg-page);
       color: #1e293b;
-      padding-bottom: 40px;
+      padding-bottom: 36px;
     }
-    .app-card {
+    .panel-card {
       background: var(--card-bg);
       border: 1px solid var(--border-soft);
-      border-radius: 18px;
-      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
     }
-    .top-banner {
-      background: linear-gradient(135deg, #eef2ff 0%, #ecfdf5 100%);
-      border: 1px solid #dbeafe;
-      border-radius: 20px;
-      padding: 18px 22px;
-    }
-    .service-group-card {
-      border: 1px solid #e2e8f0;
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--border-soft);
       border-radius: 14px;
-      padding: 12px 14px;
-      background: #fafcff;
-      height: 100%;
-    }
-    .service-group-title {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      padding: 14px 16px;
     }
     .kb-input:focus {
-      border-color: #4f46e5;
-      box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.16);
-      background-color: #fefce8;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.15);
+      background-color: #fffbeb;
     }
     .num-input {
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
-    .stat-pill {
-      border-radius: 14px;
-      padding: 12px 16px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-    }
     .table thead th {
-      background: #f1f5f9;
+      background: #f8fafc;
       color: #334155;
       font-weight: 600;
       white-space: nowrap;
@@ -81,319 +57,213 @@
       vertical-align: middle;
       white-space: nowrap;
     }
-    .badge-actor {
-      background: #ecfdf5;
-      color: #065f46;
-      border: 1px solid #a7f3d0;
-      font-weight: 500;
-    }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff; padding: 0; }
-      .app-card { box-shadow: none; border: 1px solid #cbd5e1; }
+      .panel-card, .kpi-card { box-shadow: none; border: 1px solid #cbd5e1; }
     }
   </style>
 </head>
 <body>
   <div class="container-fluid px-3 px-lg-4 pt-3">
-    <!-- Header -->
-    <div class="top-banner mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <!-- แถบหัวเรื่องและปุ่มหลัก -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <div>
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-          <h4 class="mb-0 fw-bold text-dark"><i class="bi bi-mailbox2 text-primary me-1"></i>ระบบบันทึกและสรุปรายได้เงินเชื่อ</h4>
-          <span class="badge rounded-pill text-bg-light border">Offline-First + Google Sheet Sync</span>
-          <span id="actorBadge" class="badge rounded-pill badge-actor px-3 py-2">
-            <i class="bi bi-person-check-fill me-1"></i>ผู้กรอก: <span id="actorBadgeText">ยังไม่ระบุ</span>
-          </span>
-        </div>
-        <div class="small text-muted mt-1">
-          รองรับคีย์ลัด <kbd>Enter</kbd> เลื่อนช่องถัดไป / <kbd>↑</kbd><kbd>↓</kbd> เลื่อนขึ้น-ลง / บันทึกในเครื่องอัตโนมัติและซิงก์ขึ้น Google Sheets
+        <h4 class="fw-bold mb-0">ระบบบันทึกและสรุปรายได้เงินเชื่อ</h4>
+        <div class="small text-muted">
+          ผู้กรอกปัจจุบัน: <strong id="currentActorLabel" class="text-success">ยังไม่ระบุ</strong>
+          <span class="mx-1">|</span>
+          <span>กด <kbd>Enter</kbd> เลื่อนช่องถัดไป · <kbd>↑</kbd><kbd>↓</kbd> เลื่อนขึ้นลง</span>
         </div>
       </div>
-
       <div class="d-flex flex-wrap gap-2 no-print">
-        <button type="button" class="btn btn-outline-success btn-sm rounded-3 fw-medium" onclick="promptActorModal(true, 'เปลี่ยนชื่อผู้กรอก')">
-          <i class="bi bi-person-gear me-1"></i>เปลี่ยนผู้กรอก
+        <button type="button" class="btn btn-outline-success btn-sm" onclick="promptActorModal(true, 'เปลี่ยนผู้กรอก')">
+          <i class="bi bi-person-check me-1"></i>เปลี่ยนผู้กรอก
         </button>
-        <button type="button" class="btn btn-outline-primary btn-sm rounded-3 fw-medium" onclick="openWebAppUrlModal()">
-          <i class="bi bi-link-45deg me-1"></i>ตั้งค่า URL ซิงก์
+        <button type="button" class="btn btn-outline-primary btn-sm" onclick="openWebAppUrlModal()">
+          <i class="bi bi-link-45deg me-1"></i>ตั้งค่า URL
         </button>
-        <button type="button" class="btn btn-success btn-sm rounded-3 fw-medium" onclick="syncAllToGoogleSheet()">
-          <i class="bi bi-cloud-arrow-up-fill me-1"></i>ซิงก์ขึ้น Sheet
+        <button type="button" class="btn btn-success btn-sm" onclick="syncAllToGoogleSheet()">
+          <i class="bi bi-cloud-upload me-1"></i>ซิงก์ขึ้น Sheet
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 fw-medium" onclick="pullFromGoogleSheet()">
-          <i class="bi bi-cloud-arrow-down-fill me-1"></i>ดึงข้อมูลจาก Sheet
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pullFromGoogleSheet()">
+          <i class="bi bi-cloud-download me-1"></i>ดึงจาก Sheet
         </button>
+      </div>
+    </div>
+
+    <!-- การ์ดสรุปตัวเลข 4 ช่อง -->
+    <div class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <div class="kpi-card">
+          <div class="small text-muted">จำนวนรายการ</div>
+          <div class="fs-4 fw-bold"><span id="statCount">0</span> <span class="fs-6 fw-normal">รายการ</span></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="kpi-card">
+          <div class="small text-muted">จำนวนชิ้นรวม</div>
+          <div class="fs-4 fw-bold text-primary"><span id="statQty">0</span> <span class="fs-6 fw-normal">ชิ้น</span></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="kpi-card">
+          <div class="small text-muted">ยอดเงินรวม</div>
+          <div class="fs-4 fw-bold text-success"><span id="statAmount">0</span> <span class="fs-6 fw-normal">บาท</span></div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="kpi-card">
+          <div class="small text-muted">รวมทั้งหมดในเครื่อง</div>
+          <div class="fs-4 fw-bold text-secondary"><span id="statTotalDb">0</span> <span class="fs-6 fw-normal">รายการ</span></div>
+        </div>
       </div>
     </div>
 
     <!-- ฟอร์มบันทึกข้อมูล -->
-    <div class="app-card p-3 p-lg-4 mb-3 no-print">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-pencil-square me-1"></i>บันทึก / แก้ไขรายการฝากส่งเงินเชื่อ</h6>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <div class="input-group input-group-sm" style="width: 240px;">
-            <span class="input-group-text bg-light fw-medium">ผู้กรอก</span>
-            <input type="text" id="actorName" class="form-control fw-medium" placeholder="ระบุชื่อผู้กรอก" onchange="updateActorBadge()">
-          </div>
-          <button type="button" class="btn btn-light btn-sm border rounded-3" onclick="resetEntryForm()">
-            <i class="bi bi-arrow-counterclockwise me-1"></i>ล้างฟอร์ม
-          </button>
-        </div>
-      </div>
-
+    <div class="panel-card p-3 mb-3 no-print">
       <form id="entryForm" onsubmit="event.preventDefault(); saveRecord();">
         <div class="row g-2 mb-3">
-          <div class="col-md-3 col-lg-2">
+          <div class="col-md-2">
             <label class="form-label small fw-semibold mb-1">วันที่ฝากส่ง</label>
-            <input type="date" id="entryDate" class="form-control kb-input fw-medium" required>
+            <input type="date" id="entryDate" class="form-control form-control-sm kb-input" required>
           </div>
-          <div class="col-md-3 col-lg-2">
+          <div class="col-md-2">
             <label class="form-label small fw-semibold mb-1">เลขที่ใบอนุญาต</label>
-            <input type="text" id="licenseNo" list="licenseDatalist" class="form-control kb-input fw-bold text-primary" placeholder="เช่น 1/2569" autocomplete="off" required oninput="onLicenseInput()">
+            <input type="text" id="licenseNo" list="licenseDatalist" class="form-control form-control-sm kb-input fw-bold" placeholder="เช่น 1/2569" autocomplete="off" required oninput="onLicenseInput()">
             <datalist id="licenseDatalist"></datalist>
           </div>
-          <div class="col-md-6 col-lg-5">
-            <label class="form-label small fw-semibold mb-1">ชื่อหน่วยงาน / ผู้ฝากส่ง</label>
-            <input type="text" id="agencyName" class="form-control kb-input fw-medium" placeholder="ระบุชื่อหน่วยงาน (หรือเลือกจากใบอนุญาต)" required>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">ชื่อหน่วยงาน</label>
+            <input type="text" id="agencyName" class="form-control form-control-sm kb-input" placeholder="ระบุชื่อหน่วยงาน" required>
           </div>
-          <div class="col-md-12 col-lg-3 d-flex align-items-end">
-            <div class="w-100 p-2 rounded-3 bg-light border d-flex justify-content-between align-items-center">
-              <div>
-                <div class="small text-muted" style="font-size: 0.75rem;">รวมยอดรายการนี้</div>
-                <div class="fw-bold text-dark"><span id="liveTotalQty">0</span> ชิ้น</div>
-              </div>
-              <div class="text-end">
-                <div class="small text-muted" style="font-size: 0.75rem;">รวมเงิน (บาท)</div>
-                <div class="fw-bold text-success fs-5"><span id="liveTotalAmount">0</span></div>
-              </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">ผู้กรอก / บัญชี</label>
+            <input type="text" id="actorName" class="form-control form-control-sm kb-input" placeholder="ระบุชื่อผู้กรอก" onchange="updateActorBadge()">
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <div class="w-100 px-2 py-1 rounded bg-light border text-end">
+              <div class="small text-muted" style="font-size:0.72rem;">รวมรายการนี้</div>
+              <div class="fw-bold text-success"><span id="liveTotalAmount">0</span> <span class="small fw-normal text-dark">(<span id="liveTotalQty">0</span> ชิ้น)</span></div>
             </div>
           </div>
         </div>
 
-        <!-- 5 กลุ่มบริการ -->
         <div class="row g-2 mb-3">
-          <!-- 1. EMS ในประเทศ -->
           <div class="col-md-6 col-xl">
-            <div class="service-group-card">
-              <div class="service-group-title text-danger"><i class="bi bi-lightning-charge-fill"></i>1. EMS ในประเทศ</div>
+            <div class="border rounded-3 p-2 bg-light bg-opacity-50">
+              <div class="small fw-semibold mb-1">EMS ในประเทศ</div>
               <div class="row g-1 mb-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ซอง (ชิ้น)</label>
-                  <input type="number" id="emsEnvQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ซอง (บาท)</label>
-                  <input type="number" id="emsEnvPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="emsEnvQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ซอง ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="emsEnvPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ซอง บาท" oninput="recalcLiveTotal()"></div>
               </div>
               <div class="row g-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">กล่อง (ชิ้น)</label>
-                  <input type="number" id="emsBoxQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">กล่อง (บาท)</label>
-                  <input type="number" id="emsBoxPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="emsBoxQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="กล่อง ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="emsBoxPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="กล่อง บาท" oninput="recalcLiveTotal()"></div>
               </div>
             </div>
           </div>
 
-          <!-- 2. ลงทะเบียน / Eco -->
           <div class="col-md-6 col-xl">
-            <div class="service-group-card">
-              <div class="service-group-title text-primary"><i class="bi bi-envelope-check-fill"></i>2. ลงทะเบียน / Eco</div>
+            <div class="border rounded-3 p-2 bg-light bg-opacity-50">
+              <div class="small fw-semibold mb-1">ลงทะเบียน / Eco</div>
               <div class="row g-1 mb-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ลทบ.ในประเทศ (ชิ้น)</label>
-                  <input type="number" id="regDomQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ลทบ.ในประเทศ (บาท)</label>
-                  <input type="number" id="regDomPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="regDomQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ลทบ. ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="regDomPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ลทบ. บาท" oninput="recalcLiveTotal()"></div>
               </div>
               <div class="row g-1 mb-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">Eco-Post (ชิ้น)</label>
-                  <input type="number" id="ecoQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">Eco-Post (บาท)</label>
-                  <input type="number" id="ecoPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="ecoQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="Eco ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="ecoPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="Eco บาท" oninput="recalcLiveTotal()"></div>
               </div>
               <div class="row g-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">R ต่างประเทศ (ชิ้น)</label>
-                  <input type="number" id="rInterQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">R ต่างประเทศ (บาท)</label>
-                  <input type="number" id="rInterPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="rInterQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="R ตปท. ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="rInterPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="R ตปท. บาท" oninput="recalcLiveTotal()"></div>
               </div>
             </div>
           </div>
 
-          <!-- 3. พัสดุไปรษณีย์ -->
           <div class="col-md-6 col-xl">
-            <div class="service-group-card">
-              <div class="service-group-title text-warning"><i class="bi bi-box-seam-fill"></i>3. พัสดุไปรษณีย์</div>
+            <div class="border rounded-3 p-2 bg-light bg-opacity-50">
+              <div class="small fw-semibold mb-1">พัสดุไปรษณีย์</div>
               <div class="row g-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">พัสดุ (ชิ้น)</label>
-                  <input type="number" id="parcelQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">พัสดุ (บาท)</label>
-                  <input type="number" id="parcelPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="parcelQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="พัสดุ ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="parcelPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="พัสดุ บาท" oninput="recalcLiveTotal()"></div>
               </div>
             </div>
           </div>
 
-          <!-- 4. EMS World -->
           <div class="col-md-6 col-xl">
-            <div class="service-group-card">
-              <div class="service-group-title text-info"><i class="bi bi-globe-asia-australia"></i>4. EMS World</div>
+            <div class="border rounded-3 p-2 bg-light bg-opacity-50">
+              <div class="small fw-semibold mb-1">EMS World</div>
               <div class="row g-1 mb-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">World ซอง (ชิ้น)</label>
-                  <input type="number" id="emsWorldEnvQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">World ซอง (บาท)</label>
-                  <input type="number" id="emsWorldEnvPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="emsWorldEnvQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ซอง ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="emsWorldEnvPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ซอง บาท" oninput="recalcLiveTotal()"></div>
               </div>
               <div class="row g-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">World กล่อง (ชิ้น)</label>
-                  <input type="number" id="emsWorldBoxQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">World กล่อง (บาท)</label>
-                  <input type="number" id="emsWorldBoxPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="emsWorldBoxQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="กล่อง ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="emsWorldBoxPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="กล่อง บาท" oninput="recalcLiveTotal()"></div>
               </div>
             </div>
           </div>
 
-          <!-- 5. จดหมายธรรมดา (LC) -->
           <div class="col-md-6 col-xl">
-            <div class="service-group-card">
-              <div class="service-group-title text-success"><i class="bi bi-envelope-paper-fill"></i>5. จดหมายธรรมดา</div>
+            <div class="border rounded-3 p-2 bg-light bg-opacity-50">
+              <div class="small fw-semibold mb-1">จดหมายธรรมดา</div>
               <div class="row g-1 mb-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ในประเทศ (ชิ้น)</label>
-                  <input type="number" id="lcDomQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ในประเทศ (บาท)</label>
-                  <input type="number" id="lcDomPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="lcDomQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ในปท. ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="lcDomPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ในปท. บาท" oninput="recalcLiveTotal()"></div>
               </div>
               <div class="row g-1">
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ต่างประเทศ (ชิ้น)</label>
-                  <input type="number" id="lcInterQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
-                <div class="col-6">
-                  <label class="small text-muted" style="font-size:0.75rem;">ต่างประเทศ (บาท)</label>
-                  <input type="number" id="lcInterPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="0" oninput="recalcLiveTotal()">
-                </div>
+                <div class="col-6"><input type="number" id="lcInterQty" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ตปท. ชิ้น" oninput="recalcLiveTotal()"></div>
+                <div class="col-6"><input type="number" id="lcInterPrice" class="form-control form-control-sm kb-input num-input" min="0" placeholder="ตปท. บาท" oninput="recalcLiveTotal()"></div>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div class="small text-muted">
-            <i class="bi bi-info-circle me-1"></i>กด <kbd>Enter</kbd> ในช่องสุดท้ายเพื่อบันทึกข้อมูลทันที
-          </div>
-          <button type="submit" id="saveBtn" class="btn btn-primary px-4 rounded-3 fw-semibold">
-            <i class="bi bi-check2-circle me-1"></i>บันทึกรายการ
-          </button>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="resetEntryForm()">ล้างฟอร์ม</button>
+          <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">บันทึกรายการ</button>
         </div>
       </form>
     </div>
 
-    <!-- สรุปตัวเลข + ตัวกรอง + นำเข้า/ส่งออก -->
-    <div class="app-card p-3 p-lg-4">
-      <div class="row g-2 mb-3">
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <div class="small text-muted">จำนวนรายการที่แสดง</div>
-            <div class="fs-4 fw-bold text-dark"><span id="statCount">0</span> <span class="fs-6 fw-normal">รายการ</span></div>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <div class="small text-muted">จำนวนชิ้นรวม</div>
-            <div class="fs-4 fw-bold text-primary"><span id="statQty">0</span> <span class="fs-6 fw-normal">ชิ้น</span></div>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <div class="small text-muted">ยอดเงินรวมทั้งหมด</div>
-            <div class="fs-4 fw-bold text-success"><span id="statAmount">0</span> <span class="fs-6 fw-normal">บาท</span></div>
-          </div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-pill">
-            <div class="small text-muted">ฐานข้อมูลในเครื่อง</div>
-            <div class="fs-4 fw-bold text-secondary"><span id="statTotalDb">0</span> <span class="fs-6 fw-normal">รายการ</span></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- แถบค้นหาและปุ่มเครื่องมือ -->
+    <!-- ตัวกรองและตารางข้อมูล -->
+    <div class="panel-card p-3">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <input type="date" id="filterDate" class="form-control form-control-sm" style="width: 155px;" onchange="renderTable()">
-          <input type="month" id="filterMonth" class="form-control form-control-sm" style="width: 165px;" onchange="renderTable()">
-          <input type="text" id="filterSearch" class="form-control form-control-sm" style="width: 220px;" placeholder="ค้นหาใบอนุญาต / หน่วยงาน..." oninput="renderTable()">
+        <div class="d-flex flex-wrap gap-2">
+          <input type="date" id="filterDate" class="form-control form-control-sm" style="width:150px;" onchange="renderTable()">
+          <input type="month" id="filterMonth" class="form-control form-control-sm" style="width:160px;" onchange="renderTable()">
+          <input type="text" id="filterSearch" class="form-control form-control-sm" style="width:210px;" placeholder="ค้นหาใบอนุญาต / หน่วยงาน..." oninput="renderTable()">
           <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFilters()">ทั้งหมด</button>
         </div>
-
         <div class="d-flex flex-wrap gap-2">
           <label class="btn btn-outline-success btn-sm mb-0">
-            <i class="bi bi-file-earmark-excel me-1"></i>นำเข้า Excel
-            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" hidden onchange="importExcelFile(event)">
+            นำเข้า Excel <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" hidden onchange="importExcelFile(event)">
           </label>
-          <button type="button" class="btn btn-outline-primary btn-sm" onclick="exportExcelFile()">
-            <i class="bi bi-download me-1"></i>ส่งออก Excel
-          </button>
-          <button type="button" class="btn btn-outline-dark btn-sm" onclick="exportJsonBackup()">
-            <i class="bi bi-filetype-json me-1"></i>สำรอง JSON
-          </button>
+          <button type="button" class="btn btn-outline-primary btn-sm" onclick="exportExcelFile()">ส่งออก Excel</button>
+          <button type="button" class="btn btn-outline-dark btn-sm" onclick="exportJsonBackup()">สำรอง JSON</button>
           <label class="btn btn-outline-dark btn-sm mb-0">
-            <i class="bi bi-upload me-1"></i>กู้คืน JSON
-            <input type="file" id="jsonFileInput" accept=".json" hidden onchange="importJsonBackup(event)">
+            กู้คืน JSON <input type="file" id="jsonFileInput" accept=".json" hidden onchange="importJsonBackup(event)">
           </label>
-          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
-            <i class="bi bi-printer me-1"></i>พิมพ์รายงาน
-          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">พิมพ์</button>
         </div>
       </div>
 
-      <!-- ตารางข้อมูล -->
       <div class="table-responsive">
-        <table class="table table-hover table-bordered table-sm align-middle mb-0">
+        <table class="table table-hover table-bordered table-sm mb-0">
           <thead>
             <tr class="text-center">
               <th>วันที่</th>
               <th>ใบอนุญาต</th>
               <th class="text-start">หน่วยงาน</th>
-              <th>EMS ในประเทศ</th>
-              <th>ลทบ. / Eco</th>
+              <th>EMS ในปท.</th>
+              <th>ลทบ./Eco</th>
               <th>พัสดุ</th>
               <th>EMS World</th>
               <th>จม.ธรรมดา</th>
               <th>รวมชิ้น</th>
-              <th>รวมเงิน (บาท)</th>
+              <th>รวมเงิน</th>
               <th>ผู้กรอก</th>
               <th class="no-print">จัดการ</th>
             </tr>
@@ -409,12 +279,24 @@
     const STORAGE_KEY_WEBAPP_URL = 'credit_post_webapp_url_v1';
     const STORAGE_KEY_LAST_ACTOR = 'credit_post_last_actor_v1';
 
-    // รายชื่อด่วนเริ่มต้น (สามารถพิมพ์ค้นหาหรือพิมพ์ชื่อใหม่ได้ในช่องเดียวกัน)
     const TEAM_ACTORS = [
       'นายเธียรชัย เสนาสี',
       'เคาน์เตอร์ 3 (งานเงินเชื่อ)',
       'เจ้าหน้าที่รับฝาก 1',
       'เจ้าหน้าที่รับฝาก 2'
+    ];
+
+    const NUM_FIELDS = [
+      'emsEnvQty', 'emsEnvPrice',
+      'emsBoxQty', 'emsBoxPrice',
+      'regDomQty', 'regDomPrice',
+      'ecoQty', 'ecoPrice',
+      'rInterQty', 'rInterPrice',
+      'parcelQty', 'parcelPrice',
+      'emsWorldEnvQty', 'emsWorldEnvPrice',
+      'emsWorldBoxQty', 'emsWorldBoxPrice',
+      'lcDomQty', 'lcDomPrice',
+      'lcInterQty', 'lcInterPrice'
     ];
 
     let allRecords = [];
@@ -464,14 +346,14 @@
 
     function updateActorBadge() {
       const name = getActorName();
-      const badgeText = document.getElementById('actorBadgeText');
-      if (badgeText) badgeText.textContent = name || 'ยังไม่ระบุ';
+      const label = document.getElementById('currentActorLabel');
+      if (label) label.textContent = name || 'ยังไม่ระบุ';
       if (name) {
         localStorage.setItem(STORAGE_KEY_LAST_ACTOR, name);
       }
     }
 
-    // ช่องพิมพ์ค้นหา/เลือกได้ในตัว (Combobox: input + datalist)
+    // คงระบบล็อกอิน/ระบุชื่อผู้กรอก พร้อมช่องพิมพ์ค้นหา/เลือกได้ในตัว
     async function promptActorModal(allowCancel = false, actionText = 'เริ่มใช้งาน') {
       const optionsHtml = TEAM_ACTORS
         .map(name => `<option value="${String(name).replace(/"/g, '&quot;')}"></option>`)
@@ -480,7 +362,7 @@
       const res = await Swal.fire({
         title: 'ระบุชื่อ "ผู้กรอก / บัญชี" ประจำรอบนี้',
         html: `
-          <p class="small text-muted text-start mb-2">เครื่องนี้ใช้ร่วมกันหลายคน กรุณาเลือกหรือพิมพ์ชื่อผู้กรอกก่อน${actionText}ครับ</p>
+          <p class="small text-muted text-start mb-2">กรุณาเลือกหรือพิมพ์ชื่อผู้กรอกก่อน${actionText}ครับ</p>
           <div class="mb-2 text-start">
             <label class="form-label small fw-bold mb-1">1. พิมพ์ค้นหาหรือเลือกรายชื่อด่วน</label>
             <input
@@ -609,19 +491,6 @@
       }
     }
 
-    const NUM_FIELDS = [
-      'emsEnvQty', 'emsEnvPrice',
-      'emsBoxQty', 'emsBoxPrice',
-      'regDomQty', 'regDomPrice',
-      'ecoQty', 'ecoPrice',
-      'rInterQty', 'rInterPrice',
-      'parcelQty', 'parcelPrice',
-      'emsWorldEnvQty', 'emsWorldEnvPrice',
-      'emsWorldBoxQty', 'emsWorldBoxPrice',
-      'lcDomQty', 'lcDomPrice',
-      'lcInterQty', 'lcInterPrice'
-    ];
-
     function recalcLiveTotal() {
       let qty = 0;
       let amt = 0;
@@ -635,9 +504,11 @@
     }
 
     function resetEntryForm(keepDate = true) {
+      const curActor = getActorName();
       const curDate = document.getElementById('entryDate').value || getTodayIso();
       document.getElementById('entryForm').reset();
       document.getElementById('entryDate').value = keepDate ? curDate : getTodayIso();
+      if (curActor) document.getElementById('actorName').value = curActor;
       recalcLiveTotal();
       document.getElementById('licenseNo').focus();
     }
@@ -679,16 +550,12 @@
       rec.totalAmount = totalAmount;
 
       const idx = allRecords.findIndex(r => r.recordKey === rec.recordKey);
-      if (idx >= 0) {
-        allRecords[idx] = rec;
-      } else {
-        allRecords.push(rec);
-      }
+      if (idx >= 0) allRecords[idx] = rec;
+      else allRecords.push(rec);
 
       persistLocalRecords();
       resetEntryForm(true);
 
-      // ซิงก์อัตโนมัติแบบเงียบหากตั้งค่า URL ไว้แล้ว
       const webAppUrl = localStorage.getItem(STORAGE_KEY_WEBAPP_URL);
       if (webAppUrl) {
         pushRecordsToWebApp(webAppUrl, [rec], 'upsert', true);
@@ -700,7 +567,7 @@
         icon: 'success',
         title: `บันทึก ${licenseNo} เรียบร้อย`,
         showConfirmButton: false,
-        timer: 1400
+        timer: 1300
       });
     }
 
@@ -710,6 +577,10 @@
       document.getElementById('entryDate').value = rec.entryDate;
       document.getElementById('licenseNo').value = rec.licenseNo;
       document.getElementById('agencyName').value = rec.agencyName;
+      if (rec.actorName) {
+        document.getElementById('actorName').value = rec.actorName;
+        updateActorBadge();
+      }
       NUM_FIELDS.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = rec[id] || '';
@@ -783,7 +654,7 @@
       document.getElementById('statTotalDb').textContent = fmtNum(allRecords.length);
 
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="12" class="text-center text-muted py-4">ไม่พบข้อมูลรายการตามเงื่อนไขที่เลือก</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="text-center text-muted py-4">ไม่พบข้อมูลรายการ</td></tr>`;
         return;
       }
 
@@ -808,19 +679,14 @@
             <td class="text-end fw-bold text-success">${fmtNum(r.totalAmount)}</td>
             <td class="small text-muted">${r.actorName || '-'}</td>
             <td class="text-center no-print">
-              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="editRecord('${r.recordKey}')" title="แก้ไข">
-                <i class="bi bi-pencil"></i>
-              </button>
-              <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteRecord('${r.recordKey}')" title="ลบ">
-                <i class="bi bi-trash"></i>
-              </button>
+              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="editRecord('${r.recordKey}')"><i class="bi bi-pencil"></i></button>
+              <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteRecord('${r.recordKey}')"><i class="bi bi-trash"></i></button>
             </td>
           </tr>
         `;
       }).join('');
     }
 
-    // คีย์ลัด Enter และลูกศรขึ้น/ลง
     function setupKeyboardNavigation() {
       const inputs = Array.from(document.querySelectorAll('#entryForm .kb-input'));
       inputs.forEach((el, idx) => {
@@ -844,7 +710,6 @@
       });
     }
 
-    // ตั้งค่า Google Apps Script Web App URL
     async function openWebAppUrlModal() {
       const currentUrl = localStorage.getItem(STORAGE_KEY_WEBAPP_URL) || '';
       const res = await Swal.fire({
@@ -853,13 +718,13 @@
         inputValue: currentUrl,
         inputPlaceholder: 'https://script.google.com/macros/s/.../exec',
         showCancelButton: true,
-        confirmButtonText: 'บันทึก URL',
+        confirmButtonText: 'บันทึก',
         cancelButtonText: 'ยกเลิก'
       });
       if (res.isConfirmed) {
         const url = String(res.value || '').trim();
         localStorage.setItem(STORAGE_KEY_WEBAPP_URL, url);
-        Swal.fire('บันทึกเรียบร้อย', url ? 'พร้อมเชื่อมต่อ Google Sheets แล้ว' : 'ล้างการเชื่อมต่อแล้ว', 'success');
+        Swal.fire('บันทึกเรียบร้อย', url ? 'พร้อมเชื่อมต่อ Google Sheets แล้ว' : 'ล้าง URL แล้ว', 'success');
       }
     }
 
@@ -878,16 +743,11 @@
         });
         const data = await resp.json();
         if (!silent) {
-          if (data.ok) {
-            Swal.fire('ซิงก์สำเร็จ', `ประมวลผล ${data.processedCount || records.length} รายการเรียบร้อย`, 'success');
-          } else {
-            Swal.fire('ซิงก์ไม่สำเร็จ', data.error || 'เกิดข้อผิดพลาด', 'error');
-          }
+          if (data.ok) Swal.fire('ซิงก์สำเร็จ', `ประมวลผล ${data.processedCount || records.length} รายการเรียบร้อย`, 'success');
+          else Swal.fire('ซิงก์ไม่สำเร็จ', data.error || 'เกิดข้อผิดพลาด', 'error');
         }
       } catch (err) {
-        if (!silent) {
-          Swal.fire('เชื่อมต่อไม่สำเร็จ', String(err.message || err), 'error');
-        }
+        if (!silent) Swal.fire('เชื่อมต่อไม่สำเร็จ', String(err.message || err), 'error');
       }
     }
 
@@ -898,10 +758,10 @@
         return;
       }
       if (allRecords.length === 0) {
-        Swal.fire('ไม่มีข้อมูล', 'ยังไม่มีรายการในเครื่องสำหรับซิงก์', 'info');
+        Swal.fire('ไม่มีข้อมูล', 'ยังไม่มีรายการสำหรับซิงก์', 'info');
         return;
       }
-      Swal.fire({ title: 'กำลังซิงก์ข้อมูลขึ้น Google Sheets...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      Swal.fire({ title: 'กำลังซิงก์ข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       await pushRecordsToWebApp(url, allRecords, 'upsert', false);
     }
 
@@ -911,15 +771,12 @@
         await openWebAppUrlModal();
         return;
       }
-      Swal.fire({ title: 'กำลังดึงข้อมูลจาก Google Sheets...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      Swal.fire({ title: 'กำลังดึงข้อมูลจาก Sheet...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       try {
         const resp = await fetch(`${url}?action=list`);
         const data = await resp.json();
-        if (!data.ok || !Array.isArray(data.records)) {
-          throw new Error(data.error || 'รูปแบบข้อมูลไม่ถูกต้อง');
-        }
-        const map = new Map();
-        allRecords.forEach(r => map.set(r.recordKey, r));
+        if (!data.ok || !Array.isArray(data.records)) throw new Error(data.error || 'ข้อมูลไม่ถูกต้อง');
+        const map = new Map(allRecords.map(r => [r.recordKey, r]));
         data.records.forEach(r => {
           const key = buildRecordKey(r.entryDate, r.licenseNo);
           if (key) {
@@ -929,13 +786,12 @@
         });
         allRecords = Array.from(map.values());
         persistLocalRecords();
-        Swal.fire('ดึงข้อมูลสำเร็จ', `อัปเดตข้อมูลรวมทั้งหมด ${allRecords.length} รายการ`, 'success');
+        Swal.fire('ดึงข้อมูลสำเร็จ', `รวมทั้งหมด ${allRecords.length} รายการ`, 'success');
       } catch (err) {
         Swal.fire('ดึงข้อมูลไม่สำเร็จ', String(err.message || err), 'error');
       }
     }
 
-    // Export / Import Excel & JSON
     function exportExcelFile() {
       const list = getFilteredRecords();
       if (list.length === 0) {
@@ -959,13 +815,11 @@
           const rows = XLSX.utils.sheet_to_json(sheet);
           let imported = 0;
           const map = new Map(allRecords.map(r => [r.recordKey, r]));
-
           rows.forEach(row => {
             const entryDate = String(row.entryDate || '').trim();
             const licenseNo = normalizeLicense(row.licenseNo);
             const key = buildRecordKey(entryDate, licenseNo);
             if (!key) return;
-
             const rec = {
               recordKey: key,
               entryDate,
@@ -986,10 +840,9 @@
             map.set(key, rec);
             imported++;
           });
-
           allRecords = Array.from(map.values());
           persistLocalRecords();
-          Swal.fire('นำเข้าสำเร็จ', `นำเข้าข้อมูลจำนวน ${imported} รายการเรียบร้อย`, 'success');
+          Swal.fire('นำเข้าสำเร็จ', `นำเข้า ${imported} รายการเรียบร้อย`, 'success');
         } catch (err) {
           Swal.fire('นำเข้าไม่สำเร็จ', String(err.message || err), 'error');
         }
@@ -1024,7 +877,7 @@
           });
           allRecords = Array.from(map.values());
           persistLocalRecords();
-          Swal.fire('กู้คืนสำเร็จ', `รวมข้อมูลทั้งหมด ${allRecords.length} รายการ`, 'success');
+          Swal.fire('กู้คืนสำเร็จ', `รวมทั้งหมด ${allRecords.length} รายการ`, 'success');
         } catch (err) {
           Swal.fire('กู้คืนไม่สำเร็จ', String(err.message || err), 'error');
         }
@@ -1033,7 +886,6 @@
       reader.readAsText(file);
     }
 
-    // เริ่มต้นระบบ
     window.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('entryDate').value = getTodayIso();
       const savedActor = localStorage.getItem(STORAGE_KEY_LAST_ACTOR) || '';
@@ -1044,7 +896,6 @@
       setupKeyboardNavigation();
       loadLocalRecords();
 
-      // ถามยืนยันชื่อผู้กรอกเมื่อเปิดใช้งานครั้งแรกของรอบ
       await promptActorModal(true, 'เริ่มใช้งาน');
       document.getElementById('licenseNo').focus();
     });
