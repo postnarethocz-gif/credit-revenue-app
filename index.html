@@ -1,825 +1,2381 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบบันทึกและสรุปรายได้เงินเชื่อ</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <meta charset="UTF-8">
+  <title>ระบบบันทึกรายได้เงินเชื่อ (Offline + Google Sheet Sync)</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <style>
-    :root {
-      --bg-page: #f5f7fb;
-      --card-bg: #ffffff;
-      --border-soft: #e2e8f0;
-      --focus-ring: rgba(37, 99, 235, 0.15);
-    }
-    * { font-family: 'Kanit', sans-serif; }
-    body {
-      background: var(--bg-page);
-      color: #1e293b;
-      padding-bottom: 36px;
-    }
-    .panel-card, .kpi-card {
-      background: var(--card-bg);
-      border: 1px solid var(--border-soft);
-    }
-    .panel-card {
-      border-radius: 16px;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
-    }
-    .kpi-card {
-      border-radius: 14px;
-      padding: 14px 16px;
-    }
-    .kb-input:focus {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 0.2rem var(--focus-ring);
-      background-color: #fffbeb;
-    }
-    .num-input {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    .table thead th {
-      background: #f8fafc;
-      color: #334155;
-      font-weight: 600;
-      white-space: nowrap;
-      vertical-align: middle;
-    }
-    .table tbody td {
-      vertical-align: middle;
-      white-space: nowrap;
-    }
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style id="dynamicPrintStyle">
     @media print {
-      .no-print { display: none !important; }
-      body { background: #fff; padding: 0; }
-      .panel-card, .kpi-card { box-shadow: none; border: 1px solid #cbd5e1; }
+      @page { size: A4 landscape; margin: 3mm; }
+    }
+  </style>
+
+  <style>
+    body { background-color: #f1f5f9; font-family: 'Kanit', sans-serif; padding: 12px; font-size: 16px; }
+    .card-container { background: #ffffff; border-radius: 16px; padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); max-width: 1320px; margin: auto; }
+    .header-title { color: #b91c1c; font-weight: bold; font-size: 1.45rem; }
+
+    .net-status-bar { border-radius: 10px; padding: 10px 15px; font-weight: bold; margin-bottom: 15px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.95rem; background-color: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+
+    .summary-bar { background: #1e293b; color: #ffffff; border-radius: 12px; padding: 15px; margin-bottom: 20px; }
+    .sum-box { text-align: center; border-right: 1px solid rgba(255,255,255,0.15); padding: 0 5px; }
+    .sum-box:last-child { border-right: none; }
+    .sum-title { font-size: 0.85rem; opacity: 0.9; }
+    .sum-val { font-size: 1.08rem; font-weight: bold; color: #facc15; }
+    .sum-qty { font-size: 1.25rem; font-weight: bold; color: #38bdf8; }
+    .sum-total { font-size: 1.35rem; font-weight: bold; color: #4ade80; }
+
+    .service-card { border-radius: 12px; border: 2px solid #e2e8f0; margin-bottom: 18px; background: #fff; overflow: hidden; }
+    .service-header { padding: 10px 16px; font-weight: bold; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .bg-h-ems { background-color: #ffedd5; color: #9a3412; border-bottom: 2px solid #fed7aa; }
+    .bg-h-reg { background-color: #fce7f3; color: #9d174d; border-bottom: 2px solid #fbcfe8; }
+    .bg-h-par { background-color: #fef9c3; color: #854d0e; border-bottom: 2px solid #fef08a; }
+    .bg-h-wor { background-color: #ffedd5; color: #c2410c; border-bottom: 2px solid #fed7aa; }
+    .bg-h-lca { background-color: #e2e8f0; color: #334155; border-bottom: 2px solid #cbd5e1; }
+
+    .service-body { padding: 12px 16px; }
+    .form-label-lg { font-size: 0.9rem; font-weight: bold; color: #475569; margin-bottom: 2px; }
+    .big-input { text-align: right; font-size: 1.15rem !important; font-weight: bold; height: 42px; border: 2px solid #cbd5e1; border-radius: 6px; }
+    .big-input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    .big-input:disabled { background-color: #f1f5f9 !important; color: #94a3b8 !important; cursor: not-allowed; }
+    .btn-del-row { color: #dc2626; font-size: 1.25rem; cursor: pointer; }
+    .btn-del-row:hover { color: #991b1b; }
+
+    .btn-action { font-size: 0.98rem; font-weight: bold; border-radius: 10px; padding: 8px 14px; }
+    .btn-save { background-color: #059669; color: white; border: none; }
+    .btn-save:hover { background-color: #047857; }
+    .btn-sheet { background-color: #16a34a; color: white; border: none; }
+    .btn-sheet:hover { background-color: #15803d; }
+    .btn-sheet-cfg { background-color: #0f766e; color: white; border: none; }
+    .btn-sheet-cfg:hover { background-color: #115e59; }
+    .btn-import { background-color: #0284c7; color: white; border: none; }
+    .btn-import:hover { background-color: #0369a1; }
+    .btn-agency { background-color: #0d9488; color: white; border: none; }
+    .btn-agency:hover { background-color: #0f766e; }
+    .btn-chart { background-color: #7c3aed; color: white; border: none; }
+    .btn-chart:hover { background-color: #6d28d9; }
+    .btn-clear { background-color: #dc2626; color: white; border: none; }
+    .btn-clear:hover { background-color: #b91c1c; color: white; }
+    .btn-report { background-color: #2563eb; color: white; border: none; font-weight: bold; }
+    .btn-backup { background-color: #475569; color: white; border: none; }
+    .btn-backup:hover { background-color: #334155; }
+    .btn-restore { background-color: #6366f1; color: white; border: none; }
+    .btn-restore:hover { background-color: #4f46e5; }
+    .btn-reset-ag { background-color: #f59e0b; color: #111827; border: none; }
+    .btn-reset-ag:hover { background-color: #d97706; color: #111827; }
+
+    .report-card { background-color: #ffffff; border-radius: 12px; border: 2px solid #2563eb; padding: 18px; margin-top: 25px; }
+    .analytics-card { background-color: #ffffff; border-radius: 12px; border: 2px solid #7c3aed; padding: 20px; margin-top: 25px; }
+    .kpi-box { border-radius: 12px; padding: 14px; color: white; box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+    .report-table { font-size: 11px !important; font-family: 'Kanit', sans-serif; white-space: nowrap; color: #0f172a; }
+    .report-table th { background-color: #1e293b !important; color: white !important; text-align: center; font-weight: 500; vertical-align: middle; border-color: #334155 !important; padding: 3px 4px !important; }
+    .report-table td { border-color: #cbd5e1 !important; font-weight: 400; padding: 3px 4px !important; }
+    .table-striped>tbody>tr:nth-of-type(odd)>* { background-color: #f8fafc; }
+    .table-striped>tbody>tr:nth-of-type(even)>* { background-color: #ffffff; }
+
+    .major-paper {
+      width: 210mm;
+      min-height: 297mm;
+      margin: auto;
+      background: #ffffff;
+      padding: 8mm 6mm;
+      color: #000000;
+      box-sizing: border-box;
+    }
+    .major-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-family: 'Kanit', sans-serif;
+      color: #000000;
+    }
+    .major-table th {
+      background-color: #e2e8f0;
+      color: #000000;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      vertical-align: middle;
+      border: 1.5px solid #000000;
+      padding: 4px 3px;
+      white-space: nowrap;
+    }
+    .major-table td {
+      font-size: 12.5px;
+      border: 1px solid #000000;
+      padding: 3.5px 4px;
+      color: #000000;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+    .major-table tbody tr:nth-child(odd) td.num-cell { background-color: #e5e7eb; }
+    .major-table tbody tr:nth-child(even) td.num-cell { background-color: #ffffff; }
+    .major-table td.lic-cell { background-color: #ffffff; font-weight: 600; text-align: center; }
+    .major-table tfoot td { background-color: #cbd5e1; font-size: 13px; font-weight: 700; border: 1.5px solid #000000; padding: 4px 4px; }
+
+    .form1-paper {
+      width: 100%;
+      max-width: 210mm;
+      min-height: 280mm;
+      margin: auto;
+      background: #fff;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #000;
+    }
+    .form1-table th {
+      background-color: #e2e8f0 !important;
+      color: #000 !important;
+      font-weight: 600 !important;
+      font-size: 12px !important;
+      padding: 4px 6px !important;
+      border: 1px solid #000 !important;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .form1-table td {
+      font-size: 12px !important;
+      padding: 3px 6px !important;
+      border: 1px solid #000 !important;
+      color: #000 !important;
+      line-height: 1.25;
+    }
+    .form1-sub-table th, .form1-sub-table td {
+      font-size: 11.5px !important;
+      padding: 2.5px 6px !important;
+      border: 1px solid #000 !important;
+      color: #000 !important;
+      line-height: 1.2;
+    }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #reportSection, #reportSection * { visibility: visible !important; }
+      #reportSection { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; border: none !important; padding: 0 !important; margin: 0 !important; background-color: #ffffff !important; }
+      .no-print, .report-card .no-print, button { display: none !important; }
+      .page-break { page-break-after: always !important; break-after: page !important; margin-bottom: 0 !important; }
+      .report-table th, .report-table td { font-size: 9.5px !important; padding: 2px 3px !important; white-space: nowrap !important; color: #000000 !important; }
+      .report-table th { background-color: #1e293b !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+      .major-paper { width: 100% !important; min-height: auto !important; padding: 2mm 2mm !important; margin: 0 !important; }
+      .major-table { font-size: 11.5pt !important; }
+      .major-table th { font-size: 12pt !important; padding: 3px 3px !important; background-color: #e2e8f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .major-table td { font-size: 11.5pt !important; padding: 2.5px 4px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .major-table tfoot td { font-size: 12pt !important; background-color: #cbd5e1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+      .form1-paper { width: 100% !important; max-width: 100% !important; height: auto !important; min-height: 278mm !important; padding: 3mm 5mm !important; border: none !important; box-shadow: none !important; }
+      .form1-table th { background-color: #e2e8f0 !important; font-size: 11.5px !important; padding: 3px 5px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .form1-table td { font-size: 11.5px !important; padding: 2.5px 5px !important; }
+      .form1-sub-table th, .form1-sub-table td { font-size: 11px !important; padding: 2px 5px !important; }
     }
   </style>
 </head>
 <body>
-  <div class="container-fluid px-3 px-lg-4 pt-3">
-    <!-- ส่วนหัวและปุ่มหลัก -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <div>
-        <h4 class="fw-bold mb-0">ระบบบันทึกและสรุปรายได้เงินเชื่อ</h4>
-        <div class="small text-muted">
-          ผู้กรอกปัจจุบัน: <strong id="currentActorLabel" class="text-success">ยังไม่ระบุ</strong>
-          <span class="mx-1">|</span>
-          <span>กด <kbd>Enter</kbd> เลื่อนช่องถัดไป · <kbd>↑</kbd><kbd>↓</kbd> เลื่อนขึ้นลง</span>
-        </div>
+  <div class="card-container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 no-print">
+      <div class="header-title">
+        <i class="bi bi-mailbox2"></i> ระบบบันทึกรายได้เงินเชื่อ (Offline + Google Sheet Sync)
       </div>
-      <div class="d-flex flex-wrap gap-2 no-print">
-        <button type="button" class="btn btn-outline-success btn-sm" onclick="promptActorModal(true, 'เปลี่ยนผู้กรอก')">
-          <i class="bi bi-person-check me-1"></i>เปลี่ยนผู้กรอก
-        </button>
-        <button type="button" class="btn btn-outline-primary btn-sm" onclick="openWebAppUrlModal()">
-          <i class="bi bi-link-45deg me-1"></i>ตั้งค่า URL
-        </button>
-        <button type="button" class="btn btn-success btn-sm" onclick="syncAllToGoogleSheet()">
-          <i class="bi bi-cloud-upload me-1"></i>ซิงก์ขึ้น Sheet
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pullFromGoogleSheet()">
-          <i class="bi bi-cloud-download me-1"></i>ดึงจาก Sheet
-        </button>
+      <div class="mt-2 mt-md-0 d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sheet-cfg btn-action" onclick="configureSheetUrlModal()"><i class="bi bi-link-45deg"></i> ตั้งค่า Sheet</button>
+        <button type="button" class="btn btn-sheet btn-action" onclick="syncLocalToGoogleSheet()"><i class="bi bi-cloud-upload"></i> ส่งขึ้น Sheet</button>
+        <input type="file" id="agencyFileInput" accept=".xlsx, .xls, .csv, .json" style="display: none;" onchange="processAgencyImport(this)">
+        <button type="button" class="btn btn-agency btn-action" onclick="document.getElementById('agencyFileInput').click()"><i class="bi bi-building-add"></i> Import รายชื่อหน่วยงาน</button>
+        <button type="button" class="btn btn-backup btn-action" onclick="manageAgenciesModal()"><i class="bi bi-building-gear"></i> แก้ไขรายชื่อ</button>
+        <button type="button" class="btn btn-reset-ag btn-action" onclick="resetAgenciesToDefault()"><i class="bi bi-arrow-counterclockwise"></i> รีเซ็ตรายชื่อ</button>
+        <button type="button" class="btn btn-backup btn-action" onclick="exportBackupData()"><i class="bi bi-download"></i> สำรองฐานข้อมูล</button>
+        <input type="file" id="restoreFileInput" accept=".json" style="display: none;" onchange="processRestoreData(this)">
+        <button type="button" class="btn btn-restore btn-action" onclick="document.getElementById('restoreFileInput').click()"><i class="bi bi-upload"></i> กู้คืนฐานข้อมูล</button>
+        <button type="button" class="btn btn-chart btn-action" onclick="openAnalyticsDashboard()"><i class="bi bi-bar-chart-line-fill"></i> กราฟวิเคราะห์</button>
+        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="triggerExcelImportCheck(this)">
+        <button type="button" id="btnImportData" class="btn btn-import btn-action" onclick="handleImportButtonClick()"><i class="bi bi-file-earmark-arrow-up"></i> Import ข้อมูล</button>
+        <button type="button" class="btn btn-clear btn-action" onclick="openDeleteMonthModal()"><i class="bi bi-calendar-x"></i> ลบทั้งเดือน</button>
+        <button type="button" class="btn btn-clear btn-action" onclick="confirmClearGrid()"><i class="bi bi-trash"></i> ล้าง</button>
+        <button type="button" id="btnSaveData" class="btn btn-save btn-action" onclick="preSubmitData()"><i class="bi bi-floppy"></i> บันทึกข้อมูล</button>
       </div>
     </div>
 
-    <!-- สรุปตัวเลข -->
-    <div class="row g-2 mb-3">
-      <div class="col-6 col-md-3">
-        <div class="kpi-card">
-          <div class="small text-muted">จำนวนรายการ</div>
-          <div class="fs-4 fw-bold"><span id="statCount">0</span> <span class="fs-6 fw-normal">รายการ</span></div>
+    <div class="net-status-bar no-print">
+      <div><i class="bi bi-hdd-fill"></i> <span id="entryDateBanner">โหมดทำงาน: กรุณาเลือก "วันที่บันทึก (ระบุวัน)" ก่อนกรอกข้อมูลครับ</span></div>
+      <div class="d-flex flex-wrap gap-3">
+        <small id="sheetSyncStatus">Google Sheet: ยังไม่ได้ตั้งค่า URL</small>
+        <small id="dbRecordCount">ข้อมูลในระบบ: 0 รายการ</small>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3 bg-light p-3 rounded-3 border no-print">
+      <div class="col-md-3">
+        <label class="form-label fw-bold mb-1 fs-6 text-danger">1. วันที่บันทึก (ระบุวัน) *</label>
+        <input type="date" class="form-control form-control-lg fw-bold border-danger" id="entryDate" onchange="onEntryDateChanged()">
+        <small class="text-muted" id="entryDateHint">ต้องเลือกวันก่อนจึงจะกรอก/บันทึก/Import ได้</small>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label fw-bold mb-1 fs-6 text-dark">2. หน่วยงานผู้ส่ง / โหลดข้อมูลเพื่อแก้ไข</label>
+        <div class="input-group">
+          <select class="form-select form-select-lg fw-bold" id="licenseNo" onchange="autoFillAgency()">
+            <option value="">-- เลือกหน่วยงาน --</option>
+          </select>
+          <button class="btn btn-warning fw-bold px-3 text-dark" type="button" onclick="loadDataForEdit()" title="โหลดข้อมูลเดิมมาแก้ไข"><i class="bi bi-pencil-square"></i> โหลดแก้ไข</button>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <div class="kpi-card">
-          <div class="small text-muted">จำนวนชิ้นรวม</div>
-          <div class="fs-4 fw-bold text-primary"><span id="statQty">0</span> <span class="fs-6 fw-normal">ชิ้น</span></div>
+      <div class="col-md-4">
+        <label class="form-label fw-bold mb-1 fs-6 text-primary">3. ประเภทรายงาน &amp; ตัวกรองรายงาน</label>
+        <div class="input-group">
+          <select class="form-select form-select-lg fw-bold text-primary" id="reportType" onchange="toggleReportInput()">
+            <option value="daily">📅 รายงานประจำวัน (แนวนอน)</option>
+            <option value="monthly">📊 รายงานสรุปประจำเดือน (แนวนอน)</option>
+            <option value="tnd">📊 รายงาน TND (แนวนอน)</option>
+            <option value="form1">📄 รายงาน ฟอร์ม 1 (A4 แนวตั้ง)</option>
+            <option value="major">🏢 รายงานลูกค้ารายใหญ่ (A4 แนวตั้ง)</option>
+          </select>
+          <select class="form-select form-select-lg fw-bold" id="entryMonthSelect" style="display: none;"></select>
+          <button class="btn btn-report px-3" type="button" onclick="fetchReport()"><i class="bi bi-search"></i> แสดงรายงาน</button>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <div class="kpi-card">
-          <div class="small text-muted">ยอดเงินรวม</div>
-          <div class="fs-4 fw-bold text-success"><span id="statAmount">0</span> <span class="fs-6 fw-normal">บาท</span></div>
+      <input type="hidden" id="agencyName">
+    </div>
+
+    <div class="summary-bar no-print">
+      <div class="row g-1">
+        <div class="col-4 col-md sum-box"><div class="sum-title">EMS ในปท.</div><div class="sum-val" id="sumEmsDom">0 ฿</div></div>
+        <div class="col-4 col-md sum-box"><div class="sum-title">ลงทะเบียน</div><div class="sum-val" id="sumReg">0 ฿</div></div>
+        <div class="col-4 col-md sum-box"><div class="sum-title">พัสดุ</div><div class="sum-val" id="sumParcel">0 ฿</div></div>
+        <div class="col-4 col-md sum-box"><div class="sum-title">EMS World</div><div class="sum-val" id="sumWorld">0 ฿</div></div>
+        <div class="col-4 col-md sum-box"><div class="sum-title">LC/AO</div><div class="sum-val" id="sumLca">0 ฿</div></div>
+        <div class="col-6 col-md sum-box"><div class="sum-title">ผลรวมจำนวนชิ้น</div><div class="sum-qty" id="grandQty">0 ชิ้น</div></div>
+        <div class="col-6 col-md sum-box"><div class="sum-title">ยอดสุทธิรวม</div><div class="sum-total" id="grandTotal">0 ฿</div></div>
+      </div>
+    </div>
+
+    <div class="service-card no-print">
+      <div class="service-header bg-h-ems">
+        <span><i class="bi bi-box-seam"></i> 1. EMS ในประเทศ (ซอง / กล่อง)</span>
+        <button type="button" class="btn btn-sm btn-outline-danger btn-add-row" onclick="addRow('ems')"><i class="bi bi-plus-circle"></i> เพิ่ม EMS</button>
+      </div>
+      <div class="service-body"><div id="container-ems"></div></div>
+    </div>
+
+    <div class="service-card no-print">
+      <div class="service-header bg-h-reg">
+        <span><i class="bi bi-envelope-paper"></i> 2. R ลงทะเบียน / eCo-Post / R.ตปท.</span>
+        <button type="button" class="btn btn-sm btn-outline-danger btn-add-row" onclick="addRow('reg')"><i class="bi bi-plus-circle"></i> เพิ่ม ลงทะเบียน</button>
+      </div>
+      <div class="service-body"><div id="container-reg"></div></div>
+    </div>
+
+    <div class="service-card no-print">
+      <div class="service-header bg-h-par">
+        <span><i class="bi bi-box"></i> 3. พัสดุในประเทศ</span>
+        <button type="button" class="btn btn-sm btn-outline-warning text-dark btn-add-row" onclick="addRow('parcel')"><i class="bi bi-plus-circle"></i> เพิ่ม พัสดุ</button>
+      </div>
+      <div class="service-body"><div id="container-parcel"></div></div>
+    </div>
+
+    <div class="service-card no-print">
+      <div class="service-header bg-h-wor">
+        <span><i class="bi bi-globe"></i> 4. EMS World (ซอง / กล่อง)</span>
+        <button type="button" class="btn btn-sm btn-outline-danger btn-add-row" onclick="addRow('world')"><i class="bi bi-plus-circle"></i> เพิ่ม EMS World</button>
+      </div>
+      <div class="service-body"><div id="container-world"></div></div>
+    </div>
+
+    <div class="service-card no-print">
+      <div class="service-header bg-h-lca">
+        <span><i class="bi bi-file-text"></i> 5. LC/AO ธรรมดา (ในประเทศ / ต่างประเทศ)</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-add-row" onclick="addRow('lca')"><i class="bi bi-plus-circle"></i> เพิ่ม LC/AO</button>
+      </div>
+      <div class="service-body"><div id="container-lca"></div></div>
+    </div>
+
+    <div id="analyticsSection" class="analytics-card no-print" style="display: none;">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <h5 class="fw-bold m-0" style="color: #6d28d9;">
+          <i class="bi bi-graph-up-arrow"></i> แดชบอร์ดวิเคราะห์ปริมาณงานและรายได้เงินเชื่อ
+        </h5>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2 mt-md-0">
+          <select class="form-select fw-bold border-primary" id="chartPeriodType" style="width: auto;" onchange="updateAnalyticsFilterUI()">
+            <option value="daily">📅 เปรียบเทียบรายวัน (ในเดือน)</option>
+            <option value="monthly" selected>📊 เปรียบเทียบรายเดือน (ทั้งปี)</option>
+            <option value="quarterly">📈 เปรียบเทียบรายไตรมาส (Q1-Q4)</option>
+            <option value="yearly">🏆 เปรียบเทียบรายปี</option>
+          </select>
+          <select class="form-select fw-bold" id="chartYearSelect" style="width: auto;" onchange="renderAnalyticsCharts()"></select>
+          <select class="form-select fw-bold" id="chartMonthSelect" style="width: auto; display: none;" onchange="renderAnalyticsCharts()">
+            <option value="01">มกราคม</option><option value="02">กุมภาพันธ์</option><option value="03">มีนาคม</option>
+            <option value="04">เมษายน</option><option value="05">พฤษภาคม</option><option value="06">มิถุนายน</option>
+            <option value="07">กรกฎาคม</option><option value="08">สิงหาคม</option><option value="09">กันยายน</option>
+            <option value="10">ตุลาคม</option><option value="11">พฤศจิกายน</option><option value="12">ธันวาคม</option>
+          </select>
+          <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('analyticsSection').style.display='none'">ปิดหน้ากราฟ</button>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <div class="kpi-card">
-          <div class="small text-muted">รวมทั้งหมดในเครื่อง</div>
-          <div class="fs-4 fw-bold text-secondary"><span id="statTotalDb">0</span> <span class="fs-6 fw-normal">รายการ</span></div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="kpi-box" style="background: linear-gradient(135deg, #059669, #10b981);"><div class="small opacity-90">รายได้รวมช่วงที่เลือก</div><div class="fs-4 fw-bold" id="kpiTotalRev">0 ฿</div></div></div>
+        <div class="col-6 col-md-3"><div class="kpi-box" style="background: linear-gradient(135deg, #2563eb, #3b82f6);"><div class="small opacity-90">ผลรวมจำนวนชิ้น</div><div class="fs-4 fw-bold" id="kpiTotalQty">0 ชิ้น</div></div></div>
+        <div class="col-6 col-md-3"><div class="kpi-box" style="background: linear-gradient(135deg, #d97706, #f59e0b);"><div class="small opacity-90">รายได้เฉลี่ยต่อช่วงเวลา</div><div class="fs-4 fw-bold" id="kpiAvgRev">0 ฿</div></div></div>
+        <div class="col-6 col-md-3"><div class="kpi-box" style="background: linear-gradient(135deg, #7c3aed, #8b5cf6);"><div class="small opacity-90">บริการรายได้สูงสุด</div><div class="fs-5 fw-bold text-truncate" id="kpiTopService">-</div></div></div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <div class="card p-3 border shadow-sm h-100">
+            <h6 class="fw-bold text-dark mb-3" id="mainChartTitle">เปรียบเทียบรายได้ (บาท) และปริมาณงาน (ชิ้น)</h6>
+            <div style="position: relative; height: 340px;"><canvas id="mainAnalyticsChart"></canvas></div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card p-3 border shadow-sm h-100">
+            <h6 class="fw-bold text-dark mb-3">สัดส่วนรายได้แยกตามบริการ</h6>
+            <div style="position: relative; height: 340px;"><canvas id="serviceShareChart"></canvas></div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- ฟอร์มบันทึกรายการ -->
-    <div class="panel-card p-3 mb-3 no-print">
-      <form id="entryForm" onsubmit="event.preventDefault(); saveRecord();">
-        <div class="row g-2 mb-3">
-          <div class="col-md-2">
-            <label class="form-label small fw-semibold mb-1">วันที่ฝากส่ง</label>
-            <input type="date" id="entryDate" class="form-control form-control-sm kb-input" required>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label small fw-semibold mb-1">เลขที่ใบอนุญาต</label>
-            <input type="text" id="licenseNo" list="licenseDatalist" class="form-control form-control-sm kb-input fw-bold" placeholder="เช่น 1/2569" autocomplete="off" required oninput="onLicenseInput()">
-            <datalist id="licenseDatalist"></datalist>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label small fw-semibold mb-1">ชื่อหน่วยงาน</label>
-            <input type="text" id="agencyName" class="form-control form-control-sm kb-input" placeholder="ระบุชื่อหน่วยงาน" required>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label small fw-semibold mb-1">ผู้กรอก / บัญชี</label>
-            <input type="text" id="actorName" class="form-control form-control-sm kb-input" placeholder="ระบุชื่อผู้กรอก" onchange="updateActorBadge()">
-          </div>
-          <div class="col-md-2 d-flex align-items-end">
-            <div class="w-100 px-2 py-1 rounded bg-light border text-end">
-              <div class="small text-muted" style="font-size:0.72rem;">รวมรายการนี้</div>
-              <div class="fw-bold text-success"><span id="liveTotalAmount">0</span> <span class="small fw-normal text-dark">(<span id="liveTotalQty">0</span> ชิ้น)</span></div>
-            </div>
-          </div>
+    <div id="reportSection" class="report-card" style="display: none;">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 no-print gap-2">
+        <h5 class="fw-bold text-primary m-0" id="reportTitleContainer">
+          <i class="bi bi-file-earmark-spreadsheet-fill"></i> <span id="reportTypeText">รายงานประจำวัน</span>: <span id="reportDateTitle" class="text-danger"></span>
+        </h5>
+        <div id="form1ModeToggleGroup" class="btn-group btn-group-sm" style="display: none;">
+          <button type="button" class="btn btn-primary active" id="btnForm1Official" onclick="switchForm1Mode('official')">ฟอร์ม 1 (หมวดบัญชี)</button>
+          <button type="button" class="btn btn-outline-primary" id="btnForm1Agency" onclick="switchForm1Mode('agency')">ตารางรายหน่วยงาน</button>
         </div>
-
-        <div id="serviceGroupsContainer" class="row g-2 mb-3"></div>
-
-        <div class="d-flex justify-content-end gap-2">
-          <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="resetEntryForm()">ล้างฟอร์ม</button>
-          <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">บันทึกรายการ</button>
-        </div>
-      </form>
-    </div>
-
-    <!-- ตัวกรองและตารางข้อมูล -->
-    <div class="panel-card p-3">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
-        <div class="d-flex flex-wrap gap-2">
-          <input type="date" id="filterDate" class="form-control form-control-sm" style="width:150px;" onchange="renderTable()">
-          <input type="month" id="filterMonth" class="form-control form-control-sm" style="width:160px;" onchange="renderTable()">
-          <input type="text" id="filterSearch" class="form-control form-control-sm" style="width:210px;" placeholder="ค้นหาใบอนุญาต / หน่วยงาน..." oninput="renderTable()">
-          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFilters()">ทั้งหมด</button>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <label class="btn btn-outline-success btn-sm mb-0">
-            นำเข้า Excel <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" hidden onchange="importExcelFile(event)">
-          </label>
-          <button type="button" class="btn btn-outline-primary btn-sm" onclick="exportExcelFile()">ส่งออก Excel</button>
-          <button type="button" class="btn btn-outline-dark btn-sm" onclick="exportJsonBackup()">สำรอง JSON</button>
-          <label class="btn btn-outline-dark btn-sm mb-0">
-            กู้คืน JSON <input type="file" id="jsonFileInput" accept=".json" hidden onchange="importJsonBackup(event)">
-          </label>
-          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">พิมพ์</button>
+        <div>
+          <button class="btn btn-success btn-action me-2 no-print" onclick="window.print()"><i class="bi bi-printer"></i> พิมพ์รายงาน</button>
+          <button class="btn btn-sm btn-outline-secondary no-print" onclick="document.getElementById('reportSection').style.display='none'">ซ่อน</button>
         </div>
       </div>
-
-      <div class="table-responsive">
-        <table class="table table-hover table-bordered table-sm mb-0">
-          <thead>
-            <tr class="text-center">
-              <th>วันที่</th>
-              <th>ใบอนุญาต</th>
-              <th class="text-start">หน่วยงาน</th>
-              <th>EMS ในปท.</th>
-              <th>ลทบ./Eco</th>
-              <th>พัสดุ</th>
-              <th>EMS World</th>
-              <th>จม.ธรรมดา</th>
-              <th>รวมชิ้น</th>
-              <th>รวมเงิน</th>
-              <th>ผู้กรอก</th>
-              <th class="no-print">จัดการ</th>
-            </tr>
-          </thead>
-          <tbody id="recordsTbody"></tbody>
-        </table>
-      </div>
+      <div id="reportPagesContainer"></div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEYS = {
-      RECORDS: 'credit_post_records_v1',
-      WEBAPP_URL: 'credit_post_webapp_url_v1',
-      LAST_ACTOR: 'credit_post_last_actor_v1'
-    };
+    const GS_URL_STORAGE_KEY = 'gsCreditWebAppUrl';
 
-    const TEAM_ACTORS = [
-      'นายเธียรชัย เสนาสี',
-      'เคาน์เตอร์ 3 (งานเงินเชื่อ)',
-      'เจ้าหน้าที่รับฝาก 1',
-      'เจ้าหน้าที่รับฝาก 2'
-    ];
-
-    const SERVICE_GROUPS = [
-      {
-        title: 'EMS ในประเทศ',
-        items: [
-          { qtyId: 'emsEnvQty', priceId: 'emsEnvPrice', label: 'ซอง' },
-          { qtyId: 'emsBoxQty', priceId: 'emsBoxPrice', label: 'กล่อง' }
-        ]
-      },
-      {
-        title: 'ลงทะเบียน / Eco',
-        items: [
-          { qtyId: 'regDomQty', priceId: 'regDomPrice', label: 'ลทบ.' },
-          { qtyId: 'ecoQty', priceId: 'ecoPrice', label: 'Eco' },
-          { qtyId: 'rInterQty', priceId: 'rInterPrice', label: 'R ตปท.' }
-        ]
-      },
-      {
-        title: 'พัสดุไปรษณีย์',
-        items: [
-          { qtyId: 'parcelQty', priceId: 'parcelPrice', label: 'พัสดุ' }
-        ]
-      },
-      {
-        title: 'EMS World',
-        items: [
-          { qtyId: 'emsWorldEnvQty', priceId: 'emsWorldEnvPrice', label: 'ซอง' },
-          { qtyId: 'emsWorldBoxQty', priceId: 'emsWorldBoxPrice', label: 'กล่อง' }
-        ]
-      },
-      {
-        title: 'จดหมายธรรมดา',
-        items: [
-          { qtyId: 'lcDomQty', priceId: 'lcDomPrice', label: 'ในปท.' },
-          { qtyId: 'lcInterQty', priceId: 'lcInterPrice', label: 'ตปท.' }
-        ]
+    function safeStorageGet(key, fallback = null) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw !== null ? raw : fallback;
+      } catch (e) {
+        return fallback;
       }
-    ];
-
-    const NUM_FIELDS = SERVICE_GROUPS.flatMap(g => g.items.flatMap(i => [i.qtyId, i.priceId]));
-    let allRecords = [];
-
-    // --- ยูทิลิตี้พื้นฐาน ---
-    function getTodayIso() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     }
 
-    function formatNowClient() {
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    function safeStorageSet(key, value) {
+      try {
+        localStorage.setItem(key, value);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function safeStorageParseJson(key, fallback) {
+      try {
+        const raw = safeStorageGet(key, null);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed !== null && parsed !== undefined ? parsed : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function hasErrorText(val) {
+      const s = String(val ?? '').trim();
+      return /^#(ERROR!|REF!|VALUE!|NAME\?|N\/A|DIV\/0!|NUM!|NULL!)/i.test(s) || /#ERROR!/i.test(s);
+    }
+
+    function isExcelErrorCell(val) {
+      return hasErrorText(val);
+    }
+
+    function isStrictLicensePattern(lic) {
+      const s = normalizeLicense(lic);
+      if (!s || hasErrorText(s)) return false;
+      if (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[-_/]\d+/i.test(s)) return false;
+      return /^\d+(?:\.\d+)?\/\d{2,4}$/.test(s);
+    }
+
+    function isValidLicenseNo(lic) {
+      return isStrictLicensePattern(lic);
+    }
+
+    function isCleanRecordForSheet(rec) {
+      if (!rec) return false;
+      const lic = normalizeLicense(rec.licenseNo);
+      const ag = String(rec.agencyName || '').trim();
+      if (!lic || !isValidLicenseNo(lic) || hasErrorText(ag)) return false;
+      return true;
+    }
+
+    function detectCurrentWebAppUrl() {
+      try {
+        const href = String(window.location.href || '');
+        if (/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/i.test(href)) {
+          return href.split('?')[0];
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function getSheetUrl() {
+      const saved = String(safeStorageGet(GS_URL_STORAGE_KEY, '') || '').trim();
+      return saved || detectCurrentWebAppUrl();
+    }
+
+    function updateSheetStatusLabel(msg) {
+      const el = document.getElementById('sheetSyncStatus');
+      if (!el) return;
+      if (msg) {
+        el.textContent = msg;
+        return;
+      }
+      const url = getSheetUrl();
+      el.textContent = url ? 'Google Sheet: พร้อมเชื่อมต่อ (ตั้งค่า URL แล้ว)' : 'Google Sheet: ยังไม่ได้ตั้งค่า URL';
+    }
+
+    function configureSheetUrlModal() {
+      const currentUrl = getSheetUrl();
+      Swal.fire({
+        title: 'ตั้งค่า URL Google Apps Script Web App',
+        html: `<p class="small text-muted text-start mb-2">วางลิงก์ Web App ที่ได้จากการ Deploy ใน Google Apps Script (ลงท้ายด้วย <code>/exec</code>)</p>
+               <input id="swalGsUrl" type="url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${currentUrl}">`,
+        width: '600px',
+        showCancelButton: true,
+        confirmButtonText: 'บันทึก URL',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#059669'
+      }).then(res => {
+        if (res.isConfirmed) {
+          const val = (document.getElementById('swalGsUrl').value || '').trim();
+          safeStorageSet(GS_URL_STORAGE_KEY, val);
+          updateSheetStatusLabel();
+          Swal.fire({ icon: 'success', title: 'บันทึก URL แล้ว', timer: 1300, showConfirmButton: false });
+        }
+      });
+    }
+
+    function showPercentProgressAlert(titleText, subtitleText) {
+      Swal.fire({
+        title: titleText,
+        html: `
+          <div class="text-start small mb-2 text-muted" id="swalProgSubtitle">${subtitleText || 'กำลังประมวลผล...'}</div>
+          <div class="progress" style="height: 24px; border-radius: 10px; overflow: hidden;">
+            <div id="swalProgBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success fw-bold" role="progressbar" style="width: 0%;">0%</div>
+          </div>
+          <div class="small text-secondary mt-2 text-center" id="swalProgDetail">0 / 0 รายการ</div>
+        `,
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false
+      });
+    }
+
+    function updatePercentProgressAlert(doneCount, totalCount, detailText) {
+      const safeTotal = Math.max(1, Number(totalCount) || 1);
+      const pct = Math.min(100, Math.max(0, Math.round((doneCount / safeTotal) * 100)));
+      const bar = document.getElementById('swalProgBar');
+      const detail = document.getElementById('swalProgDetail');
+      const sub = document.getElementById('swalProgSubtitle');
+      if (bar) {
+        bar.style.width = `${pct}%`;
+        bar.textContent = `${pct}%`;
+      }
+      if (detail) {
+        detail.textContent = detailText || `${doneCount} / ${totalCount} รายการ (${pct}%)`;
+      }
+      if (sub && pct === 100) {
+        sub.textContent = 'ดำเนินการครบ 100% แล้ว';
+      }
+    }
+
+    async function pushRecordsToGoogleSheetWithProgress(records, actionType = 'upsert') {
+      const url = getSheetUrl();
+      if (!url) return { ok: false, reason: 'no-url', sent: 0 };
+      if (!navigator.onLine) return { ok: false, reason: 'offline', sent: 0 };
+
+      const list = (Array.isArray(records) ? records : [])
+        .map(calculateTotalsForRecord)
+        .filter(isCleanRecordForSheet);
+
+      if (list.length === 0) return { ok: false, reason: 'empty', sent: 0 };
+
+      const chunkSize = 25;
+      const chunks = [];
+      for (let i = 0; i < list.length; i += chunkSize) {
+        chunks.push(list.slice(i, i + chunkSize));
+      }
+
+      showPercentProgressAlert(
+        actionType === 'delete' ? 'กำลังส่งคำสั่งลบข้อมูลไป Google Sheet...' : 'กำลังอัปโหลดข้อมูลไป Google Sheet...',
+        actionType === 'delete' ? 'ส่งรายการที่ต้องการลบไปยัง Web App' : 'ส่งข้อมูลเงินเชื่อไปยัง Web App'
+      );
+      updatePercentProgressAlert(0, list.length, `0 / ${list.length} รายการ (0%)`);
+
+      let sentCount = 0;
+      for (let c = 0; c < chunks.length; c++) {
+        const batch = chunks[c];
+        const payload = actionType === 'delete'
+          ? { action: 'delete', records: batch, deleteKeys: batch.map(r => `${r.entryDate}__${normalizeLicense(r.licenseNo)}`) }
+          : { action: 'upsert', records: batch };
+
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+
+        sentCount += batch.length;
+        updatePercentProgressAlert(sentCount, list.length, `${sentCount} / ${list.length} รายการ`);
+      }
+
+      updateSheetStatusLabel(`Google Sheet: ${actionType === 'delete' ? 'ส่งลบ' : 'ส่ง'}ล่าสุด ${new Date().toLocaleTimeString('th-TH')} (${sentCount} รายการ)`);
+      return { ok: true, sent: sentCount };
+    }
+
+    async function syncLocalToGoogleSheet() {
+      const url = getSheetUrl();
+      if (!url) {
+        Swal.fire({ icon: 'info', title: 'ยังไม่ได้ตั้งค่า URL', text: 'กรุณากดปุ่ม "ตั้งค่า Sheet" เพื่อวางลิงก์ Google Apps Script ก่อนครับ' });
+        return;
+      }
+      if (!navigator.onLine) {
+        Swal.fire({ icon: 'warning', title: 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต', text: 'ข้อมูลยังอยู่ในเครื่องครับ เมื่อต่อเน็ตแล้วกด "ส่งขึ้น Sheet" อีกครั้งได้' });
+        return;
+      }
+
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      const db = (Array.isArray(rawDb) ? rawDb : [])
+        .map(calculateTotalsForRecord)
+        .filter(isCleanRecordForSheet);
+      if (db.length === 0) {
+        Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลที่ถูกต้องสำหรับส่งขึ้น Sheet', text: 'ไม่พบรายการที่พร้อมส่งครับ' });
+        return;
+      }
+
+      try {
+        const res = await pushRecordsToGoogleSheetWithProgress(db, 'upsert');
+        Swal.fire({ icon: 'success', title: 'ส่งข้อมูลไป Google Sheet ครบ 100%', text: `ส่งทั้งหมด ${res.sent} รายการเรียบร้อยครับ` });
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: 'ส่งข้อมูลไม่สำเร็จ', text: err.message });
+      }
+    }
+
+    function openDeleteMonthModal() {
+      const monthSelect = document.getElementById('entryMonthSelect');
+      const selectedMonth = String(monthSelect?.value || '').trim();
+      if (!selectedMonth) {
+        Swal.fire({ icon: 'warning', title: 'ไม่พบเดือนที่เลือก', text: 'กรุณาตรวจสอบตัวเลือกเดือน/ปีก่อนครับ' });
+        return;
+      }
+
+      const monthText = monthSelect.options[monthSelect.selectedIndex]?.text || selectedMonth;
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      const db = (Array.isArray(rawDb) ? rawDb : []).map(calculateTotalsForRecord);
+      const targets = db.filter(x => x.entryDate && String(x.entryDate).startsWith(selectedMonth));
+
+      if (targets.length === 0) {
+        Swal.fire({
+          icon: 'info',
+          title: 'ไม่พบข้อมูลเดือนนี้ในเครื่อง PC',
+          text: `เดือน ${monthText} ไม่มีข้อมูลในเครื่องครับ (ข้อมูลเดิมในระบบยังอยู่ครบ)`
+        });
+        return;
+      }
+
+      const sum = summarizeRecords(targets);
+      Swal.fire({
+        title: `ลบข้อมูลเดือน ${monthText}`,
+        html: `
+          <div class="text-start small mb-3">
+            <div><b>เดือนที่เลือก:</b> ${monthText} (${selectedMonth})</div>
+            <div><b>จำนวนรายการในเครื่อง:</b> ${targets.length} รายการ</div>
+            <div><b>ยอดรวมเดือนนี้:</b> ${safeFormat(sum.totalQ)} ชิ้น / ${safeFormat(sum.totalP)} ฿</div>
+          </div>
+          <div class="text-start small bg-light p-2 rounded border">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="delScopeRadio" id="delScopeLocalOnly" value="local" checked>
+              <label class="form-check-label fw-bold text-primary" for="delScopeLocalOnly">
+                ลบเฉพาะในเครื่อง PC (เก็บข้อมูลที่อยู่ใน Google Sheet ไว้)
+              </label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="delScopeRadio" id="delScopeBoth" value="both">
+              <label class="form-check-label fw-bold text-danger" for="delScopeBoth">
+                ลบทั้งในเครื่อง PC และส่งคำสั่งลบออกจาก Google Sheet
+              </label>
+            </div>
+          </div>
+        `,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'ดำเนินการลบ',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#dc2626'
+      }).then(async (result) => {
+        if (!result.isConfirmed) return;
+
+        const scope = document.querySelector('input[name="delScopeRadio"]:checked')?.value || 'local';
+        const remainingDb = db.filter(x => !(x.entryDate && String(x.entryDate).startsWith(selectedMonth)));
+
+        if (scope === 'local') {
+          showPercentProgressAlert('กำลังลบข้อมูลในเครื่อง PC...', `ลบข้อมูลเดือน ${monthText} เฉพาะในเครื่อง`);
+          const total = targets.length;
+          for (let i = 0; i < total; i++) {
+            updatePercentProgressAlert(i + 1, total, `ลบในเครื่อง ${i + 1} / ${total} รายการ`);
+            await new Promise(r => setTimeout(r, 15));
+          }
+          safeStorageSet('localCreditDb', JSON.stringify(remainingDb));
+          updateRecordCountBadge();
+          if (document.getElementById('reportSection').style.display !== 'none') {
+            fetchReport();
+          }
+          Swal.fire({
+            icon: 'success',
+            title: 'ลบเฉพาะในเครื่อง PC สำเร็จ (100%)',
+            html: `<div class="small">ลบข้อมูลเดือน <b>${monthText}</b> จำนวน <b>${targets.length}</b> รายการออกจากเครื่องแล้ว<br><span class="text-success">ข้อมูลที่อยู่ใน Google Sheet ยังคงอยู่ครบครับ</span></div>`
+          });
+          return;
+        }
+
+        try {
+          const sheetRes = await pushRecordsToGoogleSheetWithProgress(targets, 'delete');
+          safeStorageSet('localCreditDb', JSON.stringify(remainingDb));
+          updateRecordCountBadge();
+          if (document.getElementById('reportSection').style.display !== 'none') {
+            fetchReport();
+          }
+
+          const sheetMsg = sheetRes.ok
+            ? `ส่งคำสั่งลบไป Google Sheet แล้ว (${sheetRes.sent} รายการ)`
+            : 'ไม่ได้ส่งคำสั่งลบไป Sheet (ยังไม่ได้ตั้งค่า URL หรือออฟไลน์ — ลบเฉพาะในเครื่องแล้วครับ)';
+
+          Swal.fire({
+            icon: 'success',
+            title: 'ดำเนินการลบเสร็จสิ้น',
+            html: `<div class="small">ลบข้อมูลเดือน <b>${monthText}</b> ในเครื่องแล้ว <b>${targets.length}</b> รายการ<br>${sheetMsg}</div>`
+          });
+        } catch (err) {
+          Swal.fire({
+            icon: 'error',
+            title: 'ส่งคำสั่งลบไป Sheet ไม่สำเร็จ',
+            text: `${err.message} — ข้อมูลในเครื่องยังไม่ได้ถูกลบครับ`
+          });
+        }
+      });
+    }
+
+    const defaultAgencies = [
+      { licenseNo: "1/2552", name: "สำนักงานเลขาธิการสภาเภสัชกรรม" },
+      { licenseNo: "2/2552", name: "กองประเมินผลกระทบต่อสุขภาพ" },
+      { licenseNo: "3/2552", name: "สำนักวิจัยสังคมและสุขภาพ สนง.กระทรวงสาธารณสุข" },
+      { licenseNo: "4/2552", name: "สถาบันวิจัยและประเมินเทคโนโลยีทางการแพทย์ กรมการแพทย์" },
+      { licenseNo: "5/2552", name: "สำนักงานวิจัยและพัฒนากำลังคนด้านสุขภาพ" },
+      { licenseNo: "6/2552", name: "สมาคมศิษย์เก่าพยาบาลและกระทรวงสาธารณสุข" },
+      { licenseNo: "7/2552", name: "สำนักงานคุณภาพและความปลอดภัยอาหาร" },
+      { licenseNo: "8/2552", name: "สำนักงานเลขานุการ กรมการแพทย์" },
+      { licenseNo: "9.1/2552", name: "สำนักงานคณะกรรมการอาหารและยา" }
+    ];
+
+    const MAJOR_LICENSE_ORDER = [
+      "48", "66", "38", "45", "23", "64", "36", "93", "9", "89", "16", "8", "29", "53", "82", "25", "71",
+      "79", "18", "12", "44", "28", "30", "31", "33", "1", "21", "3", "7", "13", "15", "40", "2", "54", "56", "5", "72", "78", "87", "92", "95", "60",
+      "17", "20", "32", "50", "59", "65", "73", "35", "84", "88", "90", "76", "4", "22", "34", "43", "61", "67", "70", "81", "101", "103", "104", "113"
+    ];
+
+    let cachedAnalyticsData = [];
+    let currentForm1Mode = 'official';
+    let lastForm1Data = [];
+    let lastForm1MonthText = '';
+
+    function formatThaiDateLabel(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate).trim())) return '-';
+      const parts = String(isoDate).trim().split('-');
+      const y = parseInt(parts[0], 10) + 543;
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      const thaiMonths = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+      return `${d} ${thaiMonths[m - 1] || parts[1]} ${y} (${isoDate})`;
+    }
+
+    function getSelectedEntryDate() {
+      const el = document.getElementById('entryDate');
+      return String(el?.value || '').trim();
+    }
+
+    function requireSelectedEntryDate(actionText = 'ดำเนินการ') {
+      const d = getSelectedEntryDate();
+      if (!d) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'กรุณาเลือก "วันที่บันทึก (ระบุวัน)" ก่อนครับ',
+          text: `ต้องเลือกวันที่เจาะจงในช่อง "วันที่บันทึก (ระบุวัน)" ก่อนจึงจะ${actionText}ได้ครับ`,
+          confirmButtonColor: '#2563eb'
+        }).then(() => {
+          document.getElementById('entryDate')?.focus();
+        });
+        return '';
+      }
+      return d;
+    }
+
+    function syncEntryDateLockState() {
+      const entryDate = getSelectedEntryDate();
+      const hasDate = Boolean(entryDate);
+
+      document.querySelectorAll('.service-card input[type="number"].big-input').forEach(inp => {
+        inp.disabled = !hasDate;
+      });
+      document.querySelectorAll('.service-card .btn-add-row').forEach(btn => {
+        btn.disabled = !hasDate;
+      });
+
+      const banner = document.getElementById('entryDateBanner');
+      const hint = document.getElementById('entryDateHint');
+      if (banner) {
+        banner.textContent = hasDate
+          ? `วันที่บันทึกที่เลือกไว้: ${formatThaiDateLabel(entryDate)} (ออฟไลน์บนเครื่อง + ส่งต่อ Google Sheet)`
+          : 'ยังไม่ได้เลือก "วันที่บันทึก (ระบุวัน)" — กรุณาเลือกวันก่อนกรอก/บันทึก/Import ข้อมูลครับ';
+      }
+      if (hint) {
+        hint.textContent = hasDate
+          ? `กำลังระบุวัน: ${formatThaiDateLabel(entryDate)}`
+          : 'ต้องเลือกวันก่อนจึงจะกรอก/บันทึก/Import ได้';
+        hint.className = hasDate ? 'text-success fw-bold' : 'text-danger fw-bold';
+      }
+    }
+
+    function onEntryDateChanged() {
+      syncEntryDateLockState();
+      setupEnterNavigation();
+    }
+
+    function handleImportButtonClick() {
+      if (!requireSelectedEntryDate('Import ข้อมูล')) return;
+      document.getElementById('excelFileInput').click();
     }
 
     function normalizeLicense(lic) {
       return String(lic || '').replace(/\s*\/\s*/g, '/').trim();
     }
 
-    function buildRecordKey(entryDate, licenseNo) {
-      const d = String(entryDate || '').trim();
-      const l = normalizeLicense(licenseNo);
-      return (d && l) ? `${d}__${l}` : '';
+    function formatDisplayLicense(lic) {
+      const clean = normalizeLicense(lic);
+      if (!clean) return '';
+      return clean.replace(/\//g, ' / ');
     }
 
-    function toInt(v) {
-      const n = parseFloat(String(v ?? 0).replace(/,/g, ''));
-      return isNaN(n) ? 0 : Math.round(n);
+    function extractLicensePrefix(lic) {
+      const clean = normalizeLicense(lic);
+      const match = clean.match(/^(\d+(?:\.\d+)?)/);
+      return match ? match[1] : clean;
     }
 
-    function fmtNum(n) {
-      return Number(n || 0).toLocaleString('th-TH');
-    }
+    function compareLicenseNo(a, b) {
+      const licA = normalizeLicense(a?.licenseNo ?? a);
+      const licB = normalizeLicense(b?.licenseNo ?? b);
 
-    function escapeAttr(str) {
-      return String(str || '').replace(/"/g, '&quot;');
-    }
-
-    function getWebAppUrl() {
-      return String(localStorage.getItem(STORAGE_KEYS.WEBAPP_URL) || '').trim();
-    }
-
-    // --- สร้างช่องกรอกกลุ่มบริการ ---
-    function renderServiceGroups() {
-      const container = document.getElementById('serviceGroupsContainer');
-      container.innerHTML = SERVICE_GROUPS.map(group => {
-        const rowsHtml = group.items.map((item, idx) => {
-          const mbClass = idx < group.items.length - 1 ? 'mb-1' : '';
-          return `
-            <div class="row g-1 ${mbClass}">
-              <div class="col-6">
-                <input type="number" id="${item.qtyId}" class="form-control form-control-sm kb-input num-input" min="0" placeholder="${item.label} ชิ้น" oninput="recalcLiveTotal()">
-              </div>
-              <div class="col-6">
-                <input type="number" id="${item.priceId}" class="form-control form-control-sm kb-input num-input" min="0" placeholder="${item.label} บาท" oninput="recalcLiveTotal()">
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        return `
-          <div class="col-md-6 col-xl">
-            <div class="border rounded-3 p-2 bg-light bg-opacity-50 h-100">
-              <div class="small fw-semibold mb-1">${group.title}</div>
-              ${rowsHtml}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    // --- ผู้กรอก / บัญชี ---
-    function getActorName() {
-      return String(document.getElementById('actorName')?.value || '').trim();
-    }
-
-    function updateActorBadge() {
-      const name = getActorName();
-      const label = document.getElementById('currentActorLabel');
-      if (label) label.textContent = name || 'ยังไม่ระบุ';
-      if (name) localStorage.setItem(STORAGE_KEYS.LAST_ACTOR, name);
-    }
-
-    async function promptActorModal(allowCancel = false, actionText = 'เริ่มใช้งาน') {
-      const optionsHtml = TEAM_ACTORS.map(name => `<option value="${escapeAttr(name)}"></option>`).join('');
-      const currentActor = escapeAttr(getActorName());
-
-      const res = await Swal.fire({
-        title: 'ระบุชื่อ "ผู้กรอก / บัญชี" ประจำรอบนี้',
-        html: `
-          <p class="small text-muted text-start mb-2">กรุณาเลือกหรือพิมพ์ชื่อผู้กรอกก่อน${actionText}ครับ</p>
-          <div class="mb-2 text-start">
-            <label class="form-label small fw-bold mb-1">1. พิมพ์ค้นหาหรือเลือกรายชื่อด่วน</label>
-            <input id="swalActorCombo" type="text" list="swalActorDatalist" class="form-control fw-bold"
-              placeholder="พิมพ์ชื่อเพื่อค้นหา หรือกดเลือกจากรายการ..." autocomplete="off"
-              oninput="const t=document.getElementById('swalActorInput');if(t)t.value=this.value;"
-              onchange="const t=document.getElementById('swalActorInput');if(t)t.value=this.value;">
-            <datalist id="swalActorDatalist">${optionsHtml}</datalist>
-          </div>
-          <div class="text-start">
-            <label class="form-label small fw-bold mb-1">2. ชื่อ / รหัสผู้กรอกที่จะบันทึก</label>
-            <input id="swalActorInput" type="text" class="form-control fw-bold border-success"
-              placeholder="เช่น เธียรชัย / เคาน์เตอร์ 3" value="${currentActor}"
-              oninput="const c=document.getElementById('swalActorCombo');if(c&&c.value!==this.value)c.value=this.value;">
-          </div>
-        `,
-        didOpen: () => {
-          const combo = document.getElementById('swalActorCombo');
-          if (combo) {
-            if (getActorName()) combo.value = getActorName();
-            combo.focus();
-            combo.select();
-          }
-        },
-        allowOutsideClick: allowCancel,
-        allowEscapeKey: allowCancel,
-        showCancelButton: allowCancel,
-        confirmButtonText: 'ยืนยันชื่อผู้กรอก',
-        cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#059669',
-        preConfirm: () => {
-          const v = String(document.getElementById('swalActorInput')?.value || document.getElementById('swalActorCombo')?.value || '').trim();
-          if (!v) {
-            Swal.showValidationMessage('กรุณาเลือกหรือพิมพ์ชื่อผู้กรอกก่อนครับ');
-            return false;
-          }
-          return v;
-        }
-      });
-
-      if (!res.isConfirmed || !res.value) return '';
-      const inp = document.getElementById('actorName');
-      if (inp) inp.value = res.value;
-      updateActorBadge();
-      return res.value;
-    }
-
-    // --- จัดการข้อมูลในเครื่อง ---
-    function buildNormalizedRecord(raw, actorFallback = '') {
-      const entryDate = String(raw.entryDate || '').trim();
-      const licenseNo = normalizeLicense(raw.licenseNo);
-      const recordKey = buildRecordKey(entryDate, licenseNo);
-      if (!recordKey) return null;
-
-      const rec = {
-        recordKey,
-        entryDate,
-        licenseNo,
-        agencyName: String(raw.agencyName || `หน่วยงาน (${licenseNo})`).trim(),
-        actorName: String(raw.actorName || actorFallback || 'ไม่ระบุผู้กรอก').trim(),
-        clientTime: String(raw.clientTime || formatNowClient()).trim()
+      const parseLic = (s) => {
+        const parts = s.split('/');
+        const num = parseFloat(parts[0]);
+        const yr = parts.length > 1 ? parseInt(parts[1], 10) : 0;
+        return {
+          num: isNaN(num) ? 999999 : num,
+          yr: isNaN(yr) ? 999999 : yr,
+          raw: s
+        };
       };
 
-      let totalQty = 0;
-      let totalAmount = 0;
-      NUM_FIELDS.forEach(field => {
-        const val = toInt(raw[field]);
-        rec[field] = val;
-        if (field.endsWith('Qty')) totalQty += val;
-        else totalAmount += val;
+      const pa = parseLic(licA);
+      const pb = parseLic(licB);
+
+      if (pa.num !== pb.num) return pa.num - pb.num;
+      if (pa.yr !== pb.yr) return pa.yr - pb.yr;
+      return pa.raw.localeCompare(pb.raw, 'th', { numeric: true });
+    }
+
+    function mergeRecordValues(baseRec, addRec) {
+      const b = calculateTotalsForRecord(baseRec || {});
+      const a = calculateTotalsForRecord(addRec || {});
+      return calculateTotalsForRecord({
+        entryDate: b.entryDate || a.entryDate,
+        licenseNo: normalizeLicense(b.licenseNo || a.licenseNo),
+        agencyName: resolveAgencyName(b.licenseNo || a.licenseNo, a.agencyName || b.agencyName),
+        emsEnvQty: b.emsEnvQty + a.emsEnvQty,
+        emsEnvPrice: b.emsEnvPrice + a.emsEnvPrice,
+        emsBoxQty: b.emsBoxQty + a.emsBoxQty,
+        emsBoxPrice: b.emsBoxPrice + a.emsBoxPrice,
+        regDomQty: b.regDomQty + a.regDomQty,
+        regDomPrice: b.regDomPrice + a.regDomPrice,
+        ecoQty: b.ecoQty + a.ecoQty,
+        ecoPrice: b.ecoPrice + a.ecoPrice,
+        rInterQty: b.rInterQty + a.rInterQty,
+        rInterPrice: b.rInterPrice + a.rInterPrice,
+        parcelQty: b.parcelQty + a.parcelQty,
+        parcelPrice: b.parcelPrice + a.parcelPrice,
+        emsWorldEnvQty: b.emsWorldEnvQty + a.emsWorldEnvQty,
+        emsWorldEnvPrice: b.emsWorldEnvPrice + a.emsWorldEnvPrice,
+        emsWorldBoxQty: b.emsWorldBoxQty + a.emsWorldBoxQty,
+        emsWorldBoxPrice: b.emsWorldBoxPrice + a.emsWorldBoxPrice,
+        lcDomQty: b.lcDomQty + a.lcDomQty,
+        lcDomPrice: b.lcDomPrice + a.lcDomPrice,
+        lcInterQty: b.lcInterQty + a.lcInterQty,
+        lcInterPrice: b.lcInterPrice + a.lcInterPrice,
+        breakdown: a.breakdown || b.breakdown || null
       });
-      rec.totalQty = totalQty;
-      rec.totalAmount = totalAmount;
-      return rec;
     }
 
-    function sortLocalRecords() {
-      const parseLic = lic => {
-        const clean = normalizeLicense(lic);
-        const [numPart, yrPart] = clean.split('/');
-        const num = parseFloat(numPart);
-        const yr = parseInt(yrPart, 10);
-        return { num: isNaN(num) ? 999999 : num, yr: isNaN(yr) ? 999999 : yr, raw: clean };
-      };
-
-      allRecords.sort((a, b) => {
-        if (a.entryDate !== b.entryDate) return b.entryDate.localeCompare(a.entryDate);
-        const pA = parseLic(a.licenseNo);
-        const pB = parseLic(b.licenseNo);
-        if (pA.num !== pB.num) return pA.num - pB.num;
-        if (pA.yr !== pB.yr) return pA.yr - pB.yr;
-        return pA.raw.localeCompare(pB.raw);
-      });
-    }
-
-    function mergeRecordsIntoLocal(incomingList) {
-      const map = new Map(allRecords.map(r => [r.recordKey, r]));
-      let count = 0;
-      (incomingList || []).forEach(raw => {
-        const clean = buildNormalizedRecord(raw, getActorName());
-        if (clean) {
-          map.set(clean.recordKey, clean);
-          count++;
-        }
-      });
-      allRecords = Array.from(map.values());
-      persistLocalRecords();
-      return count;
-    }
-
-    function loadLocalRecords() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS) || '[]');
-        allRecords = Array.isArray(parsed) ? parsed.map(r => buildNormalizedRecord(r)).filter(Boolean) : [];
-      } catch (_) {
-        allRecords = [];
-      }
-      sortLocalRecords();
-      rebuildLicenseDatalist();
-      renderTable();
-    }
-
-    function persistLocalRecords() {
-      sortLocalRecords();
-      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(allRecords));
-      rebuildLicenseDatalist();
-      renderTable();
-    }
-
-    function rebuildLicenseDatalist() {
+    function groupAndSortRecords(data) {
       const map = new Map();
-      allRecords.forEach(r => {
-        if (r.licenseNo && r.agencyName) map.set(r.licenseNo, r.agencyName);
+      (data || []).forEach(raw => {
+        const item = calculateTotalsForRecord(raw);
+        const key = normalizeLicense(item.licenseNo);
+        if (!key || !isValidLicenseNo(key)) return;
+        if (!map.has(key)) {
+          map.set(key, { ...item });
+        } else {
+          map.set(key, mergeRecordValues(map.get(key), item));
+        }
       });
-      const dl = document.getElementById('licenseDatalist');
-      if (dl) {
-        dl.innerHTML = Array.from(map.entries())
-          .map(([lic, name]) => `<option value="${escapeAttr(lic)}">${escapeAttr(name)}</option>`)
-          .join('');
-      }
+      return Array.from(map.values()).sort(compareLicenseNo);
     }
 
-    function onLicenseInput() {
-      const lic = normalizeLicense(document.getElementById('licenseNo').value);
-      const agencyEl = document.getElementById('agencyName');
-      if (!lic || !agencyEl || agencyEl.value.trim()) return;
-      const found = allRecords.find(r => r.licenseNo === lic && r.agencyName);
-      if (found) agencyEl.value = found.agencyName;
+    function getSortedAgencies() {
+      return [...agenciesData]
+        .filter(item => item && isValidLicenseNo(item.licenseNo) && isValidAgencyName(item.name))
+        .sort(compareLicenseNo);
     }
 
-    // --- ฟอร์มและตาราง ---
-    function recalcLiveTotal() {
-      let qty = 0;
-      let amt = 0;
-      NUM_FIELDS.forEach(id => {
-        const val = toInt(document.getElementById(id)?.value);
-        if (id.endsWith('Qty')) qty += val;
-        else amt += val;
-      });
-      document.getElementById('liveTotalQty').textContent = fmtNum(qty);
-      document.getElementById('liveTotalAmount').textContent = fmtNum(amt);
+    function formatExcelLicenseCell(val, formattedText) {
+      const rawStr = String(val ?? '').trim();
+      const dispStr = String(formattedText ?? '').trim();
+      return normalizeLicense(dispStr || rawStr);
     }
 
-    function resetEntryForm(keepDate = true) {
-      const curActor = getActorName();
-      const curDate = document.getElementById('entryDate').value || getTodayIso();
-      document.getElementById('entryForm').reset();
-      document.getElementById('entryDate').value = keepDate ? curDate : getTodayIso();
-      if (curActor) document.getElementById('actorName').value = curActor;
-      recalcLiveTotal();
-      document.getElementById('licenseNo').focus();
+    function isValidAgencyName(str) {
+      const s = String(str || '').trim();
+      if (!s) return false;
+      if (hasErrorText(s)) return false;
+      if (/^หน่วยงาน\s*\(/.test(s)) return false;
+      if (/^[\d\s,./-]+$/.test(s)) return false;
+      if (/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[-_/]\d+/i.test(s)) return false;
+      const qMatches = (s.match(/\?/g) || []).length;
+      if (qMatches >= 2 || /^\?+[\s\?]*$/.test(s)) return false;
+      return true;
     }
 
-    async function saveRecord() {
-      let actor = getActorName();
-      if (!actor) {
-        actor = await promptActorModal(true, 'บันทึกรายการ');
-        if (!actor) return;
-      }
+    function resolveAgencyName(lic, rawName) {
+      const cleanLic = normalizeLicense(lic);
+      const cleanRaw = String(rawName || '').trim();
+      const found = agenciesData.find(a => normalizeLicense(a.licenseNo) === cleanLic);
+      if (found && isValidAgencyName(found.name)) return found.name;
+      if (isValidAgencyName(cleanRaw)) return cleanRaw;
+      return `หน่วยงาน (${cleanLic})`;
+    }
 
-      const rawInput = {
-        entryDate: document.getElementById('entryDate').value,
-        licenseNo: document.getElementById('licenseNo').value,
-        agencyName: document.getElementById('agencyName').value,
-        actorName: actor,
-        clientTime: formatNowClient()
+    function calculateTotalsForRecord(item) {
+      const toInt = (v) => {
+        if (hasErrorText(v)) return 0;
+        const n = parseFloat(String(v ?? 0).replace(/,/g, ''));
+        return isNaN(n) ? 0 : Math.round(n);
       };
-      NUM_FIELDS.forEach(id => { rawInput[id] = document.getElementById(id)?.value || 0; });
+      const eeQ = toInt(item.emsEnvQty), eeP = toInt(item.emsEnvPrice);
+      const ebQ = toInt(item.emsBoxQty), ebP = toInt(item.emsBoxPrice);
+      const rgQ = toInt(item.regDomQty), rgP = toInt(item.regDomPrice);
+      const ecQ = toInt(item.ecoQty), ecP = toInt(item.ecoPrice);
+      const riQ = toInt(item.rInterQty), riP = toInt(item.rInterPrice);
+      const pcQ = toInt(item.parcelQty), pcP = toInt(item.parcelPrice);
+      const weQ = toInt(item.emsWorldEnvQty), weP = toInt(item.emsWorldEnvPrice);
+      const wbQ = toInt(item.emsWorldBoxQty), wbP = toInt(item.emsWorldBoxPrice);
+      const ldQ = toInt(item.lcDomQty), ldP = toInt(item.lcDomPrice);
+      const liQ = toInt(item.lcInterQty), liP = toInt(item.lcInterPrice);
 
-      const rec = buildNormalizedRecord(rawInput, actor);
-      if (!rec || !rec.agencyName) {
-        Swal.fire('ข้อมูลไม่ครบ', 'กรุณาระบุวันที่ เลขที่ใบอนุญาต และชื่อหน่วยงาน', 'warning');
-        return;
+      const totalQty = eeQ + ebQ + rgQ + ecQ + riQ + pcQ + weQ + wbQ + ldQ + liQ;
+      const totalAmount = eeP + ebP + rgP + ecP + riP + pcP + weP + wbP + ldP + liP;
+      const cleanLic = normalizeLicense(item.licenseNo);
+
+      let parsedBreakdown = item.breakdown;
+      if (typeof parsedBreakdown === 'string' && parsedBreakdown.trim()) {
+        try { parsedBreakdown = JSON.parse(parsedBreakdown); } catch (e) { parsedBreakdown = null; }
       }
 
-      mergeRecordsIntoLocal([rec]);
-      resetEntryForm(true);
+      return {
+        ...item,
+        licenseNo: cleanLic,
+        agencyName: resolveAgencyName(cleanLic, item.agencyName),
+        emsEnvQty: eeQ, emsEnvPrice: eeP, emsBoxQty: ebQ, emsBoxPrice: ebP,
+        regDomQty: rgQ, regDomPrice: rgP, ecoQty: ecQ, ecoPrice: ecP,
+        rInterQty: riQ, rInterPrice: riP, parcelQty: pcQ, parcelPrice: pcP,
+        emsWorldEnvQty: weQ, emsWorldEnvPrice: weP, emsWorldBoxQty: wbQ, emsWorldBoxPrice: wbP,
+        lcDomQty: ldQ, lcDomPrice: ldP, lcInterQty: liQ, lcInterPrice: liP,
+        totalQty,
+        totalAmount,
+        breakdown: (parsedBreakdown && typeof parsedBreakdown === 'object') ? parsedBreakdown : null
+      };
+    }
 
-      const url = getWebAppUrl();
-      if (url) pushRecordsToWebApp(url, [rec], 'upsert', true);
+    const storedAgencies = safeStorageParseJson('localAgencies', null);
+    let agenciesData = (Array.isArray(storedAgencies) ? storedAgencies : defaultAgencies)
+      .filter(a => a && isValidLicenseNo(a.licenseNo) && isValidAgencyName(a.name))
+      .sort(compareLicenseNo);
+    safeStorageSet('localAgencies', JSON.stringify(agenciesData));
 
+    function migrateLocalDb() {
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      const db = (Array.isArray(rawDb) ? rawDb : [])
+        .filter(item => item && isValidLicenseNo(item.licenseNo) && isValidAgencyName(item.agencyName))
+        .map(calculateTotalsForRecord);
+      safeStorageSet('localCreditDb', JSON.stringify(db));
+    }
+
+    function resetAgenciesToDefault() {
       Swal.fire({
-        toast: true,
-        position: 'top-end',
-        icon: 'success',
-        title: `บันทึก ${rec.licenseNo} เรียบร้อย`,
-        showConfirmButton: false,
-        timer: 1300
-      });
-    }
-
-    function editRecord(recordKey) {
-      const rec = allRecords.find(r => r.recordKey === recordKey);
-      if (!rec) return;
-      document.getElementById('entryDate').value = rec.entryDate;
-      document.getElementById('licenseNo').value = rec.licenseNo;
-      document.getElementById('agencyName').value = rec.agencyName;
-      if (rec.actorName) {
-        document.getElementById('actorName').value = rec.actorName;
-        updateActorBadge();
-      }
-      NUM_FIELDS.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = rec[id] || '';
-      });
-      recalcLiveTotal();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      document.getElementById('emsEnvQty')?.focus();
-    }
-
-    async function deleteRecord(recordKey) {
-      const rec = allRecords.find(r => r.recordKey === recordKey);
-      if (!rec) return;
-
-      const conf = await Swal.fire({
-        title: 'ยืนยันการลบรายการ?',
-        text: `${rec.entryDate} | ใบอนุญาต ${rec.licenseNo} (${rec.agencyName})`,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#dc2626',
-        confirmButtonText: 'ลบรายการ',
-        cancelButtonText: 'ยกเลิก'
-      });
-      if (!conf.isConfirmed) return;
-
-      allRecords = allRecords.filter(r => r.recordKey !== recordKey);
-      persistLocalRecords();
-
-      const url = getWebAppUrl();
-      if (url) pushRecordsToWebApp(url, [rec], 'delete', true);
-    }
-
-    function clearFilters() {
-      document.getElementById('filterDate').value = '';
-      document.getElementById('filterMonth').value = '';
-      document.getElementById('filterSearch').value = '';
-      renderTable();
-    }
-
-    function getFilteredRecords() {
-      const fDate = document.getElementById('filterDate').value;
-      const fMonth = document.getElementById('filterMonth').value;
-      const fSearch = document.getElementById('filterSearch').value.trim().toLowerCase();
-
-      return allRecords.filter(r => {
-        if (fDate && r.entryDate !== fDate) return false;
-        if (!fDate && fMonth && !r.entryDate.startsWith(fMonth)) return false;
-        if (fSearch) {
-          const hay = `${r.licenseNo} ${r.agencyName} ${r.actorName}`.toLowerCase();
-          if (!hay.includes(fSearch)) return false;
+        title: 'ยืนยันรีเซ็ตรายชื่อหน่วยงาน?',
+        text: 'รายชื่อหน่วยงานในเครื่องจะถูกรีเซ็ตกลับเป็นรายชื่อตั้งต้น (ข้อมูลยอดเงิน/ชิ้นยังคงอยู่)',
+        icon: 'warning', showCancelButton: true, confirmButtonColor: '#d97706', confirmButtonText: 'รีเซ็ตรายชื่อ', cancelButtonText: 'ยกเลิก'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          agenciesData = [...defaultAgencies].sort(compareLicenseNo);
+          safeStorageSet('localAgencies', JSON.stringify(agenciesData));
+          migrateLocalDb();
+          initAgencyDropdown();
+          updateRecordCountBadge();
+          if (document.getElementById('reportSection').style.display !== 'none') fetchReport();
+          Swal.fire({ icon: 'success', title: 'รีเซ็ตรายชื่อหน่วยงานแล้ว', timer: 1400, showConfirmButton: false });
         }
-        return true;
       });
     }
 
-    function renderTable() {
-      const list = getFilteredRecords();
-      const tbody = document.getElementById('recordsTbody');
-
-      const totals = list.reduce((acc, r) => {
-        acc.qty += toInt(r.totalQty);
-        acc.amt += toInt(r.totalAmount);
-        return acc;
-      }, { qty: 0, amt: 0 });
-
-      document.getElementById('statCount').textContent = fmtNum(list.length);
-      document.getElementById('statQty').textContent = fmtNum(totals.qty);
-      document.getElementById('statAmount').textContent = fmtNum(totals.amt);
-      document.getElementById('statTotalDb').textContent = fmtNum(allRecords.length);
-
-      if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="12" class="text-center text-muted py-4">ไม่พบข้อมูลรายการ</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = list.map(r => {
-        const emsDom = r.emsEnvPrice + r.emsBoxPrice;
-        const regEco = r.regDomPrice + r.ecoPrice + r.rInterPrice;
-        const world = r.emsWorldEnvPrice + r.emsWorldBoxPrice;
-        const lc = r.lcDomPrice + r.lcInterPrice;
-
-        return `
-          <tr>
-            <td class="text-center">${r.entryDate}</td>
-            <td class="text-center fw-bold text-primary">${r.licenseNo}</td>
-            <td>${r.agencyName}</td>
-            <td class="text-end">${fmtNum(emsDom)}</td>
-            <td class="text-end">${fmtNum(regEco)}</td>
-            <td class="text-end">${fmtNum(r.parcelPrice)}</td>
-            <td class="text-end">${fmtNum(world)}</td>
-            <td class="text-end">${fmtNum(lc)}</td>
-            <td class="text-end fw-semibold">${fmtNum(r.totalQty)}</td>
-            <td class="text-end fw-bold text-success">${fmtNum(r.totalAmount)}</td>
-            <td class="small text-muted">${r.actorName || '-'}</td>
-            <td class="text-center no-print">
-              <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="editRecord('${r.recordKey}')"><i class="bi bi-pencil"></i></button>
-              <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteRecord('${r.recordKey}')"><i class="bi bi-trash"></i></button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function setupKeyboardNavigation() {
-      const inputs = Array.from(document.querySelectorAll('#entryForm .kb-input'));
-      inputs.forEach((el, idx) => {
-        el.addEventListener('keydown', e => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            if (idx < inputs.length - 1) {
-              inputs[idx + 1].focus();
-              if (inputs[idx + 1].select) inputs[idx + 1].select();
-            } else {
-              saveRecord();
-            }
-          } else if (e.key === 'ArrowDown' && el.type !== 'date' && !el.list && idx < inputs.length - 1) {
-            e.preventDefault();
-            inputs[idx + 1].focus();
-          } else if (e.key === 'ArrowUp' && el.type !== 'date' && !el.list && idx > 0) {
-            e.preventDefault();
-            inputs[idx - 1].focus();
-          }
-        });
-      });
-    }
-
-    // --- ซิงก์ Google Sheets ---
-    async function openWebAppUrlModal() {
-      const res = await Swal.fire({
-        title: 'ตั้งค่า Google Apps Script Web App URL',
-        input: 'url',
-        inputValue: getWebAppUrl(),
-        inputPlaceholder: 'https://script.google.com/macros/s/.../exec',
-        showCancelButton: true,
-        confirmButtonText: 'บันทึก',
-        cancelButtonText: 'ยกเลิก'
-      });
-      if (!res.isConfirmed) return;
-      const url = String(res.value || '').trim();
-      localStorage.setItem(STORAGE_KEYS.WEBAPP_URL, url);
-      Swal.fire('บันทึกเรียบร้อย', url ? 'พร้อมเชื่อมต่อ Google Sheets แล้ว' : 'ล้าง URL แล้ว', 'success');
-    }
-
-    async function pushRecordsToWebApp(url, records, action = 'upsert', silent = false) {
-      try {
-        const resp = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action,
-            actorName: getActorName() || 'ไม่ระบุผู้กรอก',
-            clientTime: formatNowClient(),
-            records
-          })
-        });
-        const data = await resp.json();
-        if (!silent) {
-          if (data.ok) Swal.fire('ซิงก์สำเร็จ', `ประมวลผล ${data.processedCount || records.length} รายการเรียบร้อย`, 'success');
-          else Swal.fire('ซิงก์ไม่สำเร็จ', data.error || 'เกิดข้อผิดพลาด', 'error');
-        }
-      } catch (err) {
-        if (!silent) Swal.fire('เชื่อมต่อไม่สำเร็จ', String(err.message || err), 'error');
-      }
-    }
-
-    async function syncAllToGoogleSheet() {
-      const url = getWebAppUrl();
-      if (!url) return openWebAppUrlModal();
-      if (!allRecords.length) return Swal.fire('ไม่มีข้อมูล', 'ยังไม่มีรายการสำหรับซิงก์', 'info');
-      Swal.fire({ title: 'กำลังซิงก์ข้อมูล...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      await pushRecordsToWebApp(url, allRecords, 'upsert', false);
-    }
-
-    async function pullFromGoogleSheet() {
-      const url = getWebAppUrl();
-      if (!url) return openWebAppUrlModal();
-      Swal.fire({ title: 'กำลังดึงข้อมูลจาก Sheet...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      try {
-        const resp = await fetch(`${url}?action=list`);
-        const data = await resp.json();
-        if (!data.ok || !Array.isArray(data.records)) throw new Error(data.error || 'ข้อมูลไม่ถูกต้อง');
-        const total = mergeRecordsIntoLocal(data.records);
-        Swal.fire('ดึงข้อมูลสำเร็จ', `อัปเดตข้อมูล ${total} รายการ รวมในเครื่อง ${allRecords.length} รายการ`, 'success');
-      } catch (err) {
-        Swal.fire('ดึงข้อมูลไม่สำเร็จ', String(err.message || err), 'error');
-      }
-    }
-
-    // --- นำเข้า / ส่งออก / สำรองข้อมูล ---
-    function exportExcelFile() {
-      const list = getFilteredRecords();
-      if (!list.length) return Swal.fire('ไม่มีข้อมูล', 'ไม่มีรายการสำหรับส่งออก', 'info');
-      const ws = XLSX.utils.json_to_sheet(list);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'CreditRecords');
-      XLSX.writeFile(wb, `CreditRecords_${getTodayIso()}.xlsx`);
-    }
-
-    function importExcelFile(event) {
-      const file = event.target.files?.[0];
+    function processRestoreData(input) {
+      const file = input.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = function(e) {
         try {
-          const wb = XLSX.read(e.target.result, { type: 'array' });
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-          const imported = mergeRecordsIntoLocal(rows);
-          Swal.fire('นำเข้าสำเร็จ', `นำเข้า ${imported} รายการเรียบร้อย`, 'success');
+          const text = new TextDecoder('utf-8').decode(e.target.result);
+          const parsed = JSON.parse(text);
+          const incomingList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.records) ? parsed.records : []);
+          if (!Array.isArray(incomingList) || incomingList.length === 0) {
+            Swal.fire({ icon: 'warning', title: 'ไฟล์ไม่ถูกต้อง', text: 'ไม่พบรายการข้อมูลในไฟล์ Backup (.json)' });
+            input.value = '';
+            return;
+          }
+          const normalizedIncoming = incomingList
+            .filter(item => item && isValidLicenseNo(item.licenseNo) && isValidAgencyName(item.agencyName))
+            .map(calculateTotalsForRecord);
+          Swal.fire({
+            title: 'กู้คืนฐานข้อมูล (Restore)',
+            text: `พบข้อมูล ${normalizedIncoming.length} รายการในไฟล์ ต้องการกู้คืนแบบใด?`,
+            icon: 'question', showDenyButton: true, showCancelButton: true,
+            confirmButtonText: 'เขียนทับทั้งหมด (Replace)', denyButtonText: 'รวมกับข้อมูลเดิม (Merge)', cancelButtonText: 'ยกเลิก',
+            confirmButtonColor: '#dc2626', denyButtonColor: '#059669'
+          }).then((res) => {
+            if (res.isConfirmed) {
+              safeStorageSet('localCreditDb', JSON.stringify(normalizedIncoming));
+              updateRecordCountBadge();
+              if (document.getElementById('reportSection').style.display !== 'none') fetchReport();
+              Swal.fire({ icon: 'success', title: 'กู้คืนข้อมูลสำเร็จ', text: `กู้คืนทั้งหมด ${normalizedIncoming.length} รายการแล้ว` });
+            } else if (res.isDenied) {
+              const rawDb = safeStorageParseJson('localCreditDb', []);
+              let db = (Array.isArray(rawDb) ? rawDb : []).map(calculateTotalsForRecord);
+              normalizedIncoming.forEach(inc => {
+                const idx = db.findIndex(x => x.entryDate === inc.entryDate && normalizeLicense(x.licenseNo) === normalizeLicense(inc.licenseNo));
+                if (idx !== -1) db[idx] = mergeRecordValues(db[idx], inc); else db.push(inc);
+              });
+              safeStorageSet('localCreditDb', JSON.stringify(db));
+              updateRecordCountBadge();
+              if (document.getElementById('reportSection').style.display !== 'none') fetchReport();
+              Swal.fire({ icon: 'success', title: 'รวมข้อมูลสำเร็จ', text: `อัปเดต/เพิ่มข้อมูล ${normalizedIncoming.length} รายการแล้ว` });
+            }
+          });
         } catch (err) {
-          Swal.fire('นำเข้าไม่สำเร็จ', String(err.message || err), 'error');
+          Swal.fire({ icon: 'error', title: 'กู้คืนไม่สำเร็จ', text: 'อ่านไฟล์ JSON ไม่ได้: ' + err.message });
+        } finally {
+          input.value = '';
         }
-        event.target.value = '';
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function exportJsonBackup() {
-      const blob = new Blob([JSON.stringify(allRecords, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `CreditRecords_Backup_${getTodayIso()}.json`;
+    function upsertAgenciesList(newList) {
+      let addedCount = 0, updatedCount = 0;
+      newList.forEach(entry => {
+        const lic = normalizeLicense(entry.licenseNo);
+        const name = String(entry.name || '').trim();
+        if (!lic || !isValidLicenseNo(lic) || !isValidAgencyName(name)) return;
+        const idx = agenciesData.findIndex(a => normalizeLicense(a.licenseNo) === lic);
+        if (idx !== -1) { agenciesData[idx].name = name; updatedCount++; }
+        else { agenciesData.push({ licenseNo: lic, name }); addedCount++; }
+      });
+      agenciesData.sort(compareLicenseNo);
+      safeStorageSet('localAgencies', JSON.stringify(agenciesData));
+      migrateLocalDb();
+      initAgencyDropdown();
+      updateRecordCountBadge();
+      if (document.getElementById('reportSection').style.display !== 'none') fetchReport();
+      return { addedCount, updatedCount };
+    }
+
+    function processAgencyImport(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          if (file.name.toLowerCase().endsWith('.json')) {
+            const text = new TextDecoder('utf-8').decode(e.target.result);
+            const parsed = JSON.parse(text);
+            const list = Array.isArray(parsed) ? parsed : (parsed.agencies || []);
+            const mapped = list.map(item => ({
+              licenseNo: item.licenseNo || item.license_no || item.code || item['เลขที่ใบอนุญาต'] || '',
+              name: item.name || item.agencyName || item.agency_name || item['ชื่อหน่วยงาน'] || ''
+            }));
+            const res = upsertAgenciesList(mapped);
+            Swal.fire({ icon: 'success', title: 'Import รายชื่อหน่วยงานสำเร็จ', text: `เพิ่มใหม่ ${res.addedCount} ราย | อัปเดต ${res.updatedCount} ราย` });
+          } else {
+            let text = new TextDecoder('utf-8').decode(e.target.result);
+            if (text.includes('\ufffd') || (text.match(/\?/g) || []).length > 10) {
+              text = new TextDecoder('windows-874').decode(e.target.result);
+            }
+            const workbook = file.name.toLowerCase().endsWith('.csv') ? XLSX.read(text, { type: 'string' }) : XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rowsDisp = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+            const rowsRaw = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+            const extracted = [];
+            for (let r = 0; r < rowsDisp.length; r++) {
+              const rowDisp = rowsDisp[r] || [], rowRaw = rowsRaw[r] || [];
+              if (rowDisp.length < 2) continue;
+              for (let c = 0; c < rowDisp.length - 1; c++) {
+                if (isExcelErrorCell(rowDisp[c]) || isExcelErrorCell(rowDisp[c + 1])) continue;
+                const candidateLic = formatExcelLicenseCell(rowRaw[c], rowDisp[c]);
+                const candidateName = String(rowDisp[c + 1] || '').trim();
+                if (isValidLicenseNo(candidateLic) && isValidAgencyName(candidateName)) {
+                  extracted.push({ licenseNo: candidateLic, name: candidateName });
+                  break;
+                }
+              }
+            }
+            if (extracted.length === 0) {
+              Swal.fire({ icon: 'warning', title: 'ไม่พบรายชื่อหน่วยงานในไฟล์', text: 'ตรวจสอบว่าไฟล์มีคอลัมน์เลขที่ใบอนุญาตและชื่อหน่วยงานที่อ่านได้ชัดเจน' });
+            } else {
+              const res = upsertAgenciesList(extracted);
+              Swal.fire({ icon: 'success', title: 'Import รายชื่อหน่วยงานสำเร็จ', text: `เพิ่มใหม่ ${res.addedCount} ราย | อัปเดต ${res.updatedCount} ราย` });
+            }
+          }
+        } catch (err) {
+          Swal.fire({ icon: 'error', title: 'อ่านไฟล์ไม่สำเร็จ', text: err.message });
+        } finally {
+          input.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function manageAgenciesModal() {
+      const currentListText = getSortedAgencies().map(a => `${a.licenseNo} | ${a.name}`).join('\n');
+      Swal.fire({
+        title: 'จัดการรายชื่อหน่วยงาน',
+        html: `<p class="small text-muted text-start mb-2">พิมพ์รูปแบบ <b>เลขที่ใบอนุญาต | ชื่อหน่วยงาน</b> บรรทัดละ 1 หน่วยงาน แล้วกดบันทึก</p>
+               <textarea id="swalAgencyList" class="form-control" rows="10" style="font-size:14px;">${currentListText}</textarea>`,
+        width: '600px', showCancelButton: true, confirmButtonText: 'บันทึกรายชื่อ', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#059669'
+      }).then((res) => {
+        if (res.isConfirmed) {
+          const lines = document.getElementById('swalAgencyList').value.split('\n');
+          const parsed = [];
+          lines.forEach(line => {
+            const parts = line.split('|');
+            if (parts.length >= 2) {
+              const lic = normalizeLicense(parts[0]);
+              const name = parts.slice(1).join('|').trim();
+              if (lic && isValidLicenseNo(lic) && isValidAgencyName(name)) parsed.push({ licenseNo: lic, name });
+            }
+          });
+          if (parsed.length > 0) {
+            agenciesData = parsed.sort(compareLicenseNo);
+            safeStorageSet('localAgencies', JSON.stringify(agenciesData));
+            migrateLocalDb();
+            initAgencyDropdown();
+            if (document.getElementById('reportSection').style.display !== 'none') fetchReport();
+            Swal.fire({ icon: 'success', title: 'อัปเดตรายชื่อหน่วยงานแล้ว', timer: 1400, showConfirmButton: false });
+          }
+        }
+      });
+    }
+
+    let mainChartInstance = null, doughnutChartInstance = null;
+
+    function updateRecordCountBadge() {
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      let db = (Array.isArray(rawDb) ? rawDb : [])
+        .filter(x => x && isValidLicenseNo(x.licenseNo) && isValidAgencyName(x.agencyName))
+        .map(calculateTotalsForRecord);
+      let totalQtyAll = db.reduce((acc, x) => acc + (Number(x.totalQty) || 0), 0);
+      let totalAmtAll = db.reduce((acc, x) => acc + (Number(x.totalAmount) || 0), 0);
+      document.getElementById('dbRecordCount').textContent = `ข้อมูลในระบบ: ${db.length} รายการ | รวม ${totalQtyAll.toLocaleString()} ชิ้น (${totalAmtAll.toLocaleString()} ฿)`;
+    }
+
+    function initAgencyDropdown() {
+      const select = document.getElementById('licenseNo');
+      select.innerHTML = '<option value="">-- เลือกหน่วยงาน --</option>';
+      getSortedAgencies().forEach(item => {
+        const cleanLic = normalizeLicense(item.licenseNo);
+        let opt = document.createElement('option');
+        opt.value = cleanLic;
+        opt.textContent = `${formatDisplayLicense(cleanLic)} - ${item.name}`;
+        select.appendChild(opt);
+      });
+    }
+
+    function autoFillAgency() {
+      const selectedLic = normalizeLicense(document.getElementById('licenseNo').value);
+      document.getElementById('agencyName').value = resolveAgencyName(selectedLic, '');
+    }
+
+    function setPrintOrientation(orientation) {
+      const styleTag = document.getElementById('dynamicPrintStyle');
+      styleTag.innerHTML = orientation === 'portrait'
+        ? `@media print { @page { size: A4 portrait; margin: 4mm; } }`
+        : `@media print { @page { size: A4 landscape; margin: 3mm; } }`;
+    }
+
+    function initMonthDropdown() {
+      const monthSelect = document.getElementById('entryMonthSelect');
+      if (!monthSelect) return;
+      monthSelect.innerHTML = '';
+      const currentDate = new Date();
+      for (let i = -6; i <= 6; i++) {
+        let d = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+        let year = d.getFullYear() + 543;
+        const thaiMonths = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+        let val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        let opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = `${thaiMonths[d.getMonth()]} ${year}`;
+        if (i === 0) opt.selected = true;
+        monthSelect.appendChild(opt);
+      }
+    }
+
+    function toggleReportInput() {
+      const type = document.getElementById('reportType').value;
+      const monthSelect = document.getElementById('entryMonthSelect');
+      if (monthSelect) {
+        monthSelect.style.display = (type === 'daily') ? 'none' : 'block';
+      }
+    }
+
+    function getEditableNumericInputs() {
+      return Array.from(document.querySelectorAll('.service-card input[type="number"].big-input'))
+        .filter(el => !el.readOnly && !el.disabled && el.offsetParent !== null);
+    }
+
+    function handleEnterKeyNavigation(e) {
+      if (e.key !== 'Enter') return;
+      const inputs = getEditableNumericInputs();
+      const idx = inputs.indexOf(e.target);
+      if (idx === -1) return;
+      e.preventDefault();
+      const nextIdx = e.shiftKey ? idx - 1 : idx + 1;
+      if (nextIdx >= 0 && nextIdx < inputs.length) {
+        const nextEl = inputs[nextIdx];
+        nextEl.focus();
+        if (typeof nextEl.select === 'function') nextEl.select();
+      }
+    }
+
+    function setupEnterNavigation() {
+      getEditableNumericInputs().forEach(input => {
+        input.removeEventListener('keydown', handleEnterKeyNavigation);
+        input.addEventListener('keydown', handleEnterKeyNavigation);
+      });
+    }
+
+    function getRowHtml(type, index) {
+      if (type === 'ems') {
+        return `<div class="row g-2 mb-2 align-items-center item-row ems-row"><div class="col-md-5 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="text-danger fw-bold">EMS ซอง</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-ee" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-ee" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-ee" readonly value="0"></div></div></div><div class="col-md-6 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="text-danger fw-bold">EMS กล่อง</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-eb" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-eb" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-eb" readonly value="0"></div></div></div><div class="col-md-1 text-center">${index > 0 ? '<i class="bi bi-x-circle-fill btn-del-row" onclick="removeRow(this)"></i>' : ''}</div></div>`;
+      } else if (type === 'reg') {
+        return `<div class="row g-2 mb-2 align-items-center item-row reg-row"><div class="col-md-4 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="text-pink fw-bold">ลงทะเบียน (R)</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-rg" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-rg" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-rg" readonly value="0"></div></div></div><div class="col-md-4 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="text-pink fw-bold">eCo-Post</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-ec" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-ec" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-ec" readonly value="0"></div></div></div><div class="col-md-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="text-pink fw-bold">R. ต่างประเทศ</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-ri" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-ri" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-ri" readonly value="0"></div></div></div><div class="col-md-1 text-center">${index > 0 ? '<i class="bi bi-x-circle-fill btn-del-row" onclick="removeRow(this)"></i>' : ''}</div></div>`;
+      } else if (type === 'parcel') {
+        return `<div class="row g-2 mb-2 align-items-center item-row parcel-row"><div class="col-md-4"><label class="form-label-lg">จำนวนชิ้น</label><input type="number" step="1" class="form-control big-input q-pc" oninput="calcAll()" placeholder="0"></div><div class="col-md-4"><label class="form-label-lg">ราคาต่อชิ้น</label><input type="number" step="1" class="form-control big-input p-pc" oninput="calcAll()" placeholder="0"></div><div class="col-md-3"><label class="form-label-lg">รวมเงิน (บาท)</label><input type="text" class="form-control big-input bg-light t-pc" readonly value="0"></div><div class="col-md-1 text-center mt-4">${index > 0 ? '<i class="bi bi-x-circle-fill btn-del-row" onclick="removeRow(this)"></i>' : ''}</div></div>`;
+      } else if (type === 'world') {
+        return `<div class="row g-2 mb-2 align-items-center item-row world-row"><div class="col-md-5 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="text-danger fw-bold">EMS World ซอง</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-we" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-we" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-we" readonly value="0"></div></div></div><div class="col-md-6 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="text-danger fw-bold">EMS World กล่อง</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-wb" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-wb" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-wb" readonly value="0"></div></div></div><div class="col-md-1 text-center">${index > 0 ? '<i class="bi bi-x-circle-fill btn-del-row" onclick="removeRow(this)"></i>' : ''}</div></div>`;
+      } else if (type === 'lca') {
+        return `<div class="row g-2 mb-2 align-items-center item-row lca-row"><div class="col-md-5 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="fw-bold">LC/AO ในประเทศ</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-ld" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-ld" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-ld" readonly value="0"></div></div></div><div class="col-md-6 border-end pe-3"><div class="row g-1 align-items-center"><div class="col-12"><small class="fw-bold">LC/AO ต่างประเทศ</small></div><div class="col-4"><input type="number" step="1" class="form-control big-input q-li" oninput="calcAll()" placeholder="ชิ้น"></div><div class="col-4"><input type="number" step="1" class="form-control big-input p-li" oninput="calcAll()" placeholder="ราคา"></div><div class="col-4"><input type="text" class="form-control big-input bg-light t-li" readonly value="0"></div></div></div><div class="col-md-1 text-center">${index > 0 ? '<i class="bi bi-x-circle-fill btn-del-row" onclick="removeRow(this)"></i>' : ''}</div></div>`;
+      }
+    }
+
+    function addRow(type) {
+      if (!requireSelectedEntryDate('เพิ่มแถวข้อมูล')) return;
+      const container = document.getElementById(`container-${type}`);
+      container.insertAdjacentHTML('beforeend', getRowHtml(type, container.children.length));
+      syncEntryDateLockState();
+      setupEnterNavigation();
+    }
+
+    function removeRow(btn) {
+      btn.closest('.item-row').remove();
+      calcAll();
+      setupEnterNavigation();
+    }
+
+    function initForm() {
+      ['ems', 'reg', 'parcel', 'world', 'lca'].forEach(type => {
+        document.getElementById(`container-${type}`).innerHTML = '';
+        addRowInitial(type);
+      });
+      calcAll();
+      syncEntryDateLockState();
+      setupEnterNavigation();
+    }
+
+    function addRowInitial(type) {
+      const container = document.getElementById(`container-${type}`);
+      container.insertAdjacentHTML('beforeend', getRowHtml(type, container.children.length));
+    }
+
+    function calcAll() {
+      document.querySelectorAll('.item-row').forEach(row => {
+        ['ee','eb','rg','ec','ri','pc','we','wb','ld','li'].forEach(cat => {
+          const qEl = row.querySelector(`.q-${cat}`), pEl = row.querySelector(`.p-${cat}`), tEl = row.querySelector(`.t-${cat}`);
+          if (qEl && pEl && tEl) {
+            const tot = (Number(qEl.value) || 0) * (Number(pEl.value) || 0);
+            tEl.value = tot > 0 ? tot.toLocaleString() : '0';
+          }
+        });
+      });
+      updateSummaryBar();
+    }
+
+    function updateSummaryBar() {
+      let tEmsDom = 0, tReg = 0, tParcel = 0, tWorld = 0, tLca = 0;
+      let qtyEmsDom = 0, qtyReg = 0, qtyParcel = 0, qtyWorld = 0, qtyLca = 0;
+
+      document.querySelectorAll('.ems-row').forEach(row => {
+        let q1 = Number(row.querySelector('.q-ee')?.value)||0, p1 = Number(row.querySelector('.p-ee')?.value)||0;
+        let q2 = Number(row.querySelector('.q-eb')?.value)||0, p2 = Number(row.querySelector('.p-eb')?.value)||0;
+        qtyEmsDom += q1 + q2; tEmsDom += (q1 * p1) + (q2 * p2);
+      });
+      document.querySelectorAll('.reg-row').forEach(row => {
+        let q1 = Number(row.querySelector('.q-rg')?.value)||0, p1 = Number(row.querySelector('.p-rg')?.value)||0;
+        let q2 = Number(row.querySelector('.q-ec')?.value)||0, p2 = Number(row.querySelector('.p-ec')?.value)||0;
+        let q3 = Number(row.querySelector('.q-ri')?.value)||0, p3 = Number(row.querySelector('.p-ri')?.value)||0;
+        qtyReg += q1 + q2 + q3; tReg += (q1 * p1) + (q2 * p2) + (q3 * p3);
+      });
+      document.querySelectorAll('.parcel-row').forEach(row => {
+        let q = Number(row.querySelector('.q-pc')?.value)||0, p = Number(row.querySelector('.p-pc')?.value)||0;
+        qtyParcel += q; tParcel += (q * p);
+      });
+      document.querySelectorAll('.world-row').forEach(row => {
+        let q1 = Number(row.querySelector('.q-we')?.value)||0, p1 = Number(row.querySelector('.p-we')?.value)||0;
+        let q2 = Number(row.querySelector('.q-wb')?.value)||0, p2 = Number(row.querySelector('.p-wb')?.value)||0;
+        qtyWorld += q1 + q2; tWorld += (q1 * p1) + (q2 * p2);
+      });
+      document.querySelectorAll('.lca-row').forEach(row => {
+        let q1 = Number(row.querySelector('.q-ld')?.value)||0, p1 = Number(row.querySelector('.p-ld')?.value)||0;
+        let q2 = Number(row.querySelector('.q-li')?.value)||0, p2 = Number(row.querySelector('.p-li')?.value)||0;
+        qtyLca += q1 + q2; tLca += (q1 * p1) + (q2 * p2);
+      });
+
+      const grandQty = qtyEmsDom + qtyReg + qtyParcel + qtyWorld + qtyLca;
+      const grandTotal = tEmsDom + tReg + tParcel + tWorld + tLca;
+
+      document.getElementById('sumEmsDom').textContent = tEmsDom.toLocaleString() + ' ฿';
+      document.getElementById('sumReg').textContent = tReg.toLocaleString() + ' ฿';
+      document.getElementById('sumParcel').textContent = tParcel.toLocaleString() + ' ฿';
+      document.getElementById('sumWorld').textContent = tWorld.toLocaleString() + ' ฿';
+      document.getElementById('sumLca').textContent = tLca.toLocaleString() + ' ฿';
+      document.getElementById('grandQty').textContent = grandQty.toLocaleString() + ' ชิ้น';
+      document.getElementById('grandTotal').textContent = grandTotal.toLocaleString() + ' ฿';
+    }
+
+    function confirmClearGrid() {
+      Swal.fire({
+        title: 'ยืนยันล้างข้อมูล?', text: 'รายการที่กรอกทั้งหมดจะถูกลบออก', icon: 'warning',
+        showCancelButton: true, confirmButtonColor: '#dc2626', confirmButtonText: 'ล้างข้อมูล', cancelButtonText: 'ยกเลิก'
+      }).then((result) => { if (result.isConfirmed) initForm(); });
+    }
+
+    function loadDataForEdit() {
+      const entryDate = requireSelectedEntryDate('โหลดข้อมูลเพื่อแก้ไข');
+      if (!entryDate) return;
+      const licenseNo = normalizeLicense(document.getElementById('licenseNo').value);
+      if (!licenseNo) {
+        Swal.fire({ icon: 'warning', title: 'โปรดเลือกหน่วยงาน', text: 'กรุณาเลือกหน่วยงานที่ต้องการโหลดข้อมูลมาแก้ไขครับ' });
+        return;
+      }
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      let db = (Array.isArray(rawDb) ? rawDb : []).map(calculateTotalsForRecord);
+      const found = db.find(x => x.entryDate === entryDate && normalizeLicense(x.licenseNo) === licenseNo);
+      if (!found) {
+        Swal.fire({ icon: 'info', title: 'ไม่พบข้อมูลเดิม', text: `ไม่พบข้อมูลของหน่วยงานนี้ในวันที่ ${formatThaiDateLabel(entryDate)} สามารถกรอกข้อมูลใหม่ได้เลยครับ` });
+        return;
+      }
+
+      initForm();
+      const d = found;
+      const bd = d.breakdown;
+
+      const ensureRows = (containerType, neededCount) => {
+        const container = document.getElementById(`container-${containerType}`);
+        while (container.children.length < neededCount) {
+          container.insertAdjacentHTML('beforeend', getRowHtml(containerType, container.children.length));
+        }
+      };
+
+      if (bd && typeof bd === 'object') {
+        const emsLen = Math.max(1, (bd.ee || []).length, (bd.eb || []).length);
+        ensureRows('ems', emsLen);
+        const emsRows = document.querySelectorAll('.ems-row');
+        for (let i = 0; i < emsLen; i++) {
+          if (bd.ee?.[i]) {
+            emsRows[i].querySelector('.q-ee').value = bd.ee[i].q || '';
+            emsRows[i].querySelector('.p-ee').value = bd.ee[i].p || '';
+          }
+          if (bd.eb?.[i]) {
+            emsRows[i].querySelector('.q-eb').value = bd.eb[i].q || '';
+            emsRows[i].querySelector('.p-eb').value = bd.eb[i].p || '';
+          }
+        }
+
+        const regLen = Math.max(1, (bd.rg || []).length, (bd.ec || []).length, (bd.ri || []).length);
+        ensureRows('reg', regLen);
+        const regRows = document.querySelectorAll('.reg-row');
+        for (let i = 0; i < regLen; i++) {
+          if (bd.rg?.[i]) {
+            regRows[i].querySelector('.q-rg').value = bd.rg[i].q || '';
+            regRows[i].querySelector('.p-rg').value = bd.rg[i].p || '';
+          }
+          if (bd.ec?.[i]) {
+            regRows[i].querySelector('.q-ec').value = bd.ec[i].q || '';
+            regRows[i].querySelector('.p-ec').value = bd.ec[i].p || '';
+          }
+          if (bd.ri?.[i]) {
+            regRows[i].querySelector('.q-ri').value = bd.ri[i].q || '';
+            regRows[i].querySelector('.p-ri').value = bd.ri[i].p || '';
+          }
+        }
+
+        const parLen = Math.max(1, (bd.pc || []).length);
+        ensureRows('parcel', parLen);
+        const parRows = document.querySelectorAll('.parcel-row');
+        for (let i = 0; i < parLen; i++) {
+          if (bd.pc?.[i]) {
+            parRows[i].querySelector('.q-pc').value = bd.pc[i].q || '';
+            parRows[i].querySelector('.p-pc').value = bd.pc[i].p || '';
+          }
+        }
+
+        const worldLen = Math.max(1, (bd.we || []).length, (bd.wb || []).length);
+        ensureRows('world', worldLen);
+        const worldRows = document.querySelectorAll('.world-row');
+        for (let i = 0; i < worldLen; i++) {
+          if (bd.we?.[i]) {
+            worldRows[i].querySelector('.q-we').value = bd.we[i].q || '';
+            worldRows[i].querySelector('.p-we').value = bd.we[i].p || '';
+          }
+          if (bd.wb?.[i]) {
+            worldRows[i].querySelector('.q-wb').value = bd.wb[i].q || '';
+            worldRows[i].querySelector('.p-wb').value = bd.wb[i].p || '';
+          }
+        }
+
+        const lcaLen = Math.max(1, (bd.ld || []).length, (bd.li || []).length);
+        ensureRows('lca', lcaLen);
+        const lcaRows = document.querySelectorAll('.lca-row');
+        for (let i = 0; i < lcaLen; i++) {
+          if (bd.ld?.[i]) {
+            lcaRows[i].querySelector('.q-ld').value = bd.ld[i].q || '';
+            lcaRows[i].querySelector('.p-ld').value = bd.ld[i].p || '';
+          }
+          if (bd.li?.[i]) {
+            lcaRows[i].querySelector('.q-li').value = bd.li[i].q || '';
+            lcaRows[i].querySelector('.p-li').value = bd.li[i].p || '';
+          }
+        }
+      } else {
+        if (d.emsEnvQty || d.emsEnvPrice || d.emsBoxQty || d.emsBoxPrice) {
+          const row = document.querySelector('.ems-row');
+          if (row) {
+            row.querySelector('.q-ee').value = d.emsEnvQty || '';
+            row.querySelector('.p-ee').value = (d.emsEnvPrice && d.emsEnvQty) ? Math.round(d.emsEnvPrice / d.emsEnvQty) : '';
+            row.querySelector('.q-eb').value = d.emsBoxQty || '';
+            row.querySelector('.p-eb').value = (d.emsBoxPrice && d.emsBoxQty) ? Math.round(d.emsBoxPrice / d.emsBoxQty) : '';
+          }
+        }
+        if (d.regDomQty || d.regDomPrice || d.ecoQty || d.ecoPrice || d.rInterQty || d.rInterPrice) {
+          const row = document.querySelector('.reg-row');
+          if (row) {
+            row.querySelector('.q-rg').value = d.regDomQty || '';
+            row.querySelector('.p-rg').value = (d.regDomPrice && d.regDomQty) ? Math.round(d.regDomPrice / d.regDomQty) : '';
+            row.querySelector('.q-ec').value = d.ecoQty || '';
+            row.querySelector('.p-ec').value = (d.ecoPrice && d.ecoQty) ? Math.round(d.ecoPrice / d.ecoQty) : '';
+            row.querySelector('.q-ri').value = d.rInterQty || '';
+            row.querySelector('.p-ri').value = (d.rInterPrice && d.rInterQty) ? Math.round(d.rInterPrice / d.rInterQty) : '';
+          }
+        }
+        if (d.parcelQty || d.parcelPrice) {
+          const row = document.querySelector('.parcel-row');
+          if (row) {
+            row.querySelector('.q-pc').value = d.parcelQty || '';
+            row.querySelector('.p-pc').value = (d.parcelPrice && d.parcelQty) ? Math.round(d.parcelPrice / d.parcelQty) : '';
+          }
+        }
+        if (d.emsWorldEnvQty || d.emsWorldEnvPrice || d.emsWorldBoxQty || d.emsWorldBoxPrice) {
+          const row = document.querySelector('.world-row');
+          if (row) {
+            row.querySelector('.q-we').value = d.emsWorldEnvQty || '';
+            row.querySelector('.p-we').value = (d.emsWorldEnvPrice && d.emsWorldEnvQty) ? Math.round(d.emsWorldEnvPrice / d.emsWorldEnvQty) : '';
+            row.querySelector('.q-wb').value = d.emsWorldBoxQty || '';
+            row.querySelector('.p-wb').value = (d.emsWorldBoxPrice && d.emsWorldBoxQty) ? Math.round(d.emsWorldBoxPrice / d.emsWorldBoxQty) : '';
+          }
+        }
+        if (d.lcDomQty || d.lcDomPrice || d.lcInterQty || d.lcInterPrice) {
+          const row = document.querySelector('.lca-row');
+          if (row) {
+            row.querySelector('.q-ld').value = d.lcDomQty || '';
+            row.querySelector('.p-ld').value = (d.lcDomPrice && d.lcDomQty) ? Math.round(d.lcDomPrice / d.lcDomQty) : '';
+            row.querySelector('.q-li').value = d.lcInterQty || '';
+            row.querySelector('.p-li').value = (d.lcInterPrice && d.lcInterQty) ? Math.round(d.lcInterPrice / d.lcInterQty) : '';
+          }
+        }
+      }
+
+      syncEntryDateLockState();
+      calcAll();
+      setupEnterNavigation();
+      Swal.fire({ icon: 'success', title: 'โหลดข้อมูลสำเร็จ', text: `วันที่ ${formatThaiDateLabel(entryDate)} — คืนค่าแต่ละรายการครบถ้วนแล้วครับ`, timer: 1800, showConfirmButton: false });
+    }
+
+    function gatherFormData() {
+      let eeQ=0, eeP=0, ebQ=0, ebP=0, rgQ=0, rgP=0, ecQ=0, ecP=0, riQ=0, riP=0, pcQ=0, pcP=0, weQ=0, weP=0, wbQ=0, wbP=0, ldQ=0, ldP=0, liQ=0, liP=0;
+      const breakdown = {
+        ee: [], eb: [], rg: [], ec: [], ri: [],
+        pc: [], we: [], wb: [], ld: [], li: []
+      };
+
+      const pushPair = (arr, qVal, pVal) => {
+        const q = Math.round(Number(qVal) || 0);
+        const p = Math.round(Number(pVal) || 0);
+        if (q > 0 || p > 0) arr.push({ q, p });
+        return { q, p, amt: q * p };
+      };
+
+      document.querySelectorAll('.ems-row').forEach(row => {
+        const r1 = pushPair(breakdown.ee, row.querySelector('.q-ee')?.value, row.querySelector('.p-ee')?.value);
+        const r2 = pushPair(breakdown.eb, row.querySelector('.q-eb')?.value, row.querySelector('.p-eb')?.value);
+        eeQ += r1.q; eeP += r1.amt;
+        ebQ += r2.q; ebP += r2.amt;
+      });
+
+      document.querySelectorAll('.reg-row').forEach(row => {
+        const r1 = pushPair(breakdown.rg, row.querySelector('.q-rg')?.value, row.querySelector('.p-rg')?.value);
+        const r2 = pushPair(breakdown.ec, row.querySelector('.q-ec')?.value, row.querySelector('.p-ec')?.value);
+        const r3 = pushPair(breakdown.ri, row.querySelector('.q-ri')?.value, row.querySelector('.p-ri')?.value);
+        rgQ += r1.q; rgP += r1.amt;
+        ecQ += r2.q; ecP += r2.amt;
+        riQ += r3.q; riP += r3.amt;
+      });
+
+      document.querySelectorAll('.parcel-row').forEach(row => {
+        const r1 = pushPair(breakdown.pc, row.querySelector('.q-pc')?.value, row.querySelector('.p-pc')?.value);
+        pcQ += r1.q; pcP += r1.amt;
+      });
+
+      document.querySelectorAll('.world-row').forEach(row => {
+        const r1 = pushPair(breakdown.we, row.querySelector('.q-we')?.value, row.querySelector('.p-we')?.value);
+        const r2 = pushPair(breakdown.wb, row.querySelector('.q-wb')?.value, row.querySelector('.p-wb')?.value);
+        weQ += r1.q; weP += r1.amt;
+        wbQ += r2.q; wbP += r2.amt;
+      });
+
+      document.querySelectorAll('.lca-row').forEach(row => {
+        const r1 = pushPair(breakdown.ld, row.querySelector('.q-ld')?.value, row.querySelector('.p-ld')?.value);
+        const r2 = pushPair(breakdown.li, row.querySelector('.q-li')?.value, row.querySelector('.p-li')?.value);
+        ldQ += r1.q; ldP += r1.amt;
+        liQ += r2.q; liP += r2.amt;
+      });
+
+      return calculateTotalsForRecord({
+        entryDate: getSelectedEntryDate(),
+        licenseNo: normalizeLicense(document.getElementById('licenseNo').value),
+        agencyName: resolveAgencyName(document.getElementById('licenseNo').value, document.getElementById('agencyName').value),
+        emsEnvQty: eeQ, emsEnvPrice: eeP, emsBoxQty: ebQ, emsBoxPrice: ebP,
+        regDomQty: rgQ, regDomPrice: rgP, ecoQty: ecQ, ecoPrice: ecP, rInterQty: riQ, rInterPrice: riP,
+        parcelQty: pcQ, parcelPrice: pcP, emsWorldEnvQty: weQ, emsWorldEnvPrice: weP, emsWorldBoxQty: wbQ, emsWorldBoxPrice: wbP,
+        lcDomQty: ldQ, lcDomPrice: ldP, lcInterQty: liQ, lcInterPrice: liP,
+        breakdown
+      });
+    }
+
+    function preSubmitData() {
+      const entryDate = requireSelectedEntryDate('บันทึกข้อมูล');
+      if (!entryDate) return;
+
+      const licenseNo = normalizeLicense(document.getElementById('licenseNo').value);
+      if (!licenseNo || !isValidLicenseNo(licenseNo)) {
+        Swal.fire({ icon: 'error', title: 'กรุณาเลือกหน่วยงาน', text: 'โปรดเลือกหน่วยงานผู้ส่งที่ถูกต้องก่อนบันทึกครับ', confirmButtonColor: '#2563eb' });
+        return;
+      }
+      const formData = gatherFormData();
+      if (formData.totalAmount === 0 && formData.totalQty === 0) {
+        Swal.fire({ icon: 'warning', title: 'ยังไม่ได้กรอกตัวเลข', text: 'กรุณากรอกข้อมูลจำนวนชิ้นหรือยอดเงินอย่างน้อย 1 รายการครับ', confirmButtonColor: '#d97706' });
+        return;
+      }
+
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      let db = (Array.isArray(rawDb) ? rawDb : []).map(calculateTotalsForRecord);
+      let existingIndex = db.findIndex(x => x.entryDate === entryDate && normalizeLicense(x.licenseNo) === licenseNo);
+
+      if (existingIndex !== -1) {
+        const ex = db[existingIndex];
+        Swal.fire({
+          title: '⚠️ พบข้อมูลเดิมในระบบแล้ว!',
+          html: `<div class="text-start small">
+            <div><b>วันที่บันทึก:</b> ${formatThaiDateLabel(entryDate)}</div>
+            <div><b>หน่วยงาน:</b> ${formatDisplayLicense(licenseNo)} - ${formData.agencyName}</div>
+            <hr class="my-2">
+            <div><b>ยอดเดิม:</b> ${safeFormat(ex.totalQty)} ชิ้น / ${safeFormat(ex.totalAmount)} ฿</div>
+            <div><b>ยอดที่กรอกใหม่:</b> ${safeFormat(formData.totalQty)} ชิ้น / ${safeFormat(formData.totalAmount)} ฿</div>
+            <div class="text-success mt-1"><b>หากบวกเพิ่มจะเป็น:</b> ${safeFormat(ex.totalQty + formData.totalQty)} ชิ้น / ${safeFormat(ex.totalAmount + formData.totalAmount)} ฿</div>
+          </div>`,
+          icon: 'warning', showDenyButton: true, showCancelButton: true,
+          confirmButtonText: 'เขียนทับ (Overwrite)', denyButtonText: 'บวกเพิ่มจากเดิม (Accumulate)', cancelButtonText: 'ยกเลิก',
+          confirmButtonColor: '#dc2626', denyButtonColor: '#059669'
+        }).then((result) => {
+          if (result.isConfirmed) {
+            db[existingIndex] = formData;
+            saveLocalAndFinish(db, formData, 'เขียนทับข้อมูลเดิม');
+          } else if (result.isDenied) {
+            const merged = mergeRecordValues(ex, formData);
+            db[existingIndex] = merged;
+            saveLocalAndFinish(db, merged, 'บวกเพิ่มจากข้อมูลเดิม');
+          }
+        });
+      } else {
+        Swal.fire({
+          title: 'ยืนยันการบันทึกข้อมูล?',
+          html: `<div class="text-start small">
+            <div><b>วันที่บันทึก:</b> ${formatThaiDateLabel(entryDate)}</div>
+            <div><b>หน่วยงาน:</b> ${formatDisplayLicense(licenseNo)} - ${formData.agencyName}</div>
+            <div><b>จำนวนชิ้น:</b> ${safeFormat(formData.totalQty)} ชิ้น | <b>ยอดรวม:</b> ${safeFormat(formData.totalAmount)} ฿</div>
+          </div>`,
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'ยืนยันบันทึก',
+          cancelButtonText: 'ยกเลิก',
+          confirmButtonColor: '#059669'
+        }).then((result) => {
+          if (result.isConfirmed) {
+            db.push(formData);
+            saveLocalAndFinish(db, formData, 'บันทึกข้อมูลใหม่');
+          }
+        });
+      }
+    }
+
+    async function saveLocalAndFinish(db, savedRecord, modeText = 'บันทึกข้อมูลแล้ว') {
+      safeStorageSet('localCreditDb', JSON.stringify(db));
+      if (savedRecord && isCleanRecordForSheet(savedRecord)) {
+        await pushRecordsToGoogleSheetWithProgress([savedRecord], 'upsert').catch(() => {});
+      }
+      const savedDate = savedRecord?.entryDate || getSelectedEntryDate();
+      Swal.fire({
+        icon: 'success',
+        title: modeText,
+        html: `<div class="small">
+          <div>บันทึกลงวันที่: <b>${formatThaiDateLabel(savedDate)}</b></div>
+          <div>ยอดรวมรายการนี้: <b>${safeFormat(savedRecord?.totalQty)}</b> ชิ้น / <b>${safeFormat(savedRecord?.totalAmount)}</b> ฿</div>
+          <div class="text-muted mt-1">${getSheetUrl() ? 'บันทึกลงเครื่องและส่งไป Google Sheet แล้ว' : 'บันทึกลงเครื่องเรียบร้อยครับ'}</div>
+        </div>`,
+        timer: 2000,
+        showConfirmButton: false
+      });
+      initForm();
+      updateRecordCountBadge();
+      fetchReport();
+    }
+
+    function applyImportedRecordsToDb(db, importedAggList, mode) {
+      const nextDb = (Array.isArray(db) ? db : []).map(calculateTotalsForRecord);
+      const affectedRecords = [];
+
+      importedAggList.forEach(inc => {
+        const incNorm = calculateTotalsForRecord(inc);
+        const idx = nextDb.findIndex(x => x.entryDate === incNorm.entryDate && normalizeLicense(x.licenseNo) === normalizeLicense(incNorm.licenseNo));
+        if (idx !== -1) {
+          if (mode === 'overwrite') {
+            nextDb[idx] = incNorm;
+          } else {
+            nextDb[idx] = mergeRecordValues(nextDb[idx], incNorm);
+          }
+          affectedRecords.push(nextDb[idx]);
+        } else {
+          nextDb.push(incNorm);
+          affectedRecords.push(incNorm);
+        }
+      });
+
+      return { nextDb, affectedRecords };
+    }
+
+    async function commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, modeLabel, importDate) {
+      safeStorageSet('localCreditDb', JSON.stringify(nextDb));
+      if (affectedRecords.length > 0) {
+        await pushRecordsToGoogleSheetWithProgress(affectedRecords, 'upsert').catch(() => {});
+      }
+      updateRecordCountBadge();
+
+      const totalQty = importedAggList.reduce((s, r) => s + r.totalQty, 0);
+      const totalAmt = importedAggList.reduce((s, r) => s + r.totalAmount, 0);
+
+      Swal.fire({
+        icon: 'success',
+        title: `Import สำเร็จ (${modeLabel})`,
+        html: `<div class="small">
+          <div>บันทึกลงวันที่: <b>${formatThaiDateLabel(importDate)}</b></div>
+          <div>ประมวลผล <b>${importedAggList.length}</b> หน่วยงาน${skippedErrorRows > 0 ? ` (ข้ามแถว #ERROR! ${skippedErrorRows} แถว)` : ''}</div>
+          <div>ยอดจากไฟล์ที่นำเข้า: <b>${safeFormat(totalQty)}</b> ชิ้น / <b>${safeFormat(totalAmt)}</b> บาท</div>
+        </div>`,
+        confirmButtonColor: '#059669'
+      });
+      fetchReport();
+    }
+
+    function triggerExcelImportCheck(input) {
+      const importDate = requireSelectedEntryDate('Import ข้อมูล');
+      if (!importDate) {
+        input.value = '';
+        return;
+      }
+      processExcelImport(input, importDate);
+    }
+
+    function processExcelImport(input, forcedImportDate = '') {
+      const file = input.files[0];
+      if (!file) return;
+      const importDate = forcedImportDate || requireSelectedEntryDate('Import ข้อมูล');
+      if (!importDate) {
+        input.value = '';
+        return;
+      }
+      const isCsv = file.name.toLowerCase().endsWith('.csv');
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          let workbook;
+          if (isCsv) {
+            let text = new TextDecoder('utf-8').decode(e.target.result);
+            if (text.includes('\ufffd') || (text.match(/\?/g) || []).length > 10) {
+              text = new TextDecoder('windows-874').decode(e.target.result);
+            }
+            workbook = XLSX.read(text, { type: 'string' });
+          } else {
+            workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          }
+          const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rawData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+
+          const rawDb = safeStorageParseJson('localCreditDb', []);
+          const db = (Array.isArray(rawDb) ? rawDb : []).map(calculateTotalsForRecord);
+
+          let skippedErrorRows = 0;
+          const fileAggMap = new Map();
+          let agenciesUpdated = false;
+
+          for (let i = 0; i < rawData.length; i++) {
+            const row = rawData[i];
+            if (!row || row.length < 3) continue;
+
+            if (isExcelErrorCell(row[0]) || isExcelErrorCell(row[1]) || isExcelErrorCell(row[2])) {
+              skippedErrorRows++;
+              continue;
+            }
+
+            let rawLic = String(row[1] || '').trim(), rawAgency = String(row[2] || '').trim(), offset = 0;
+            if (!isStrictLicensePattern(rawLic) && isStrictLicensePattern(row[0])) {
+              rawLic = String(row[0] || '').trim(); rawAgency = String(row[1] || '').trim(); offset = -1;
+            }
+
+            if (isExcelErrorCell(rawLic) || isExcelErrorCell(rawAgency)) {
+              skippedErrorRows++;
+              continue;
+            }
+
+            const cleanLic = normalizeLicense(rawLic);
+            if (!cleanLic || !isValidLicenseNo(cleanLic) || !isValidAgencyName(rawAgency) || rawAgency.includes('รวมสุทธิ') || rawAgency === 'รวม') {
+              continue;
+            }
+
+            const parseNum = (idx) => {
+              const cellVal = row[idx + offset];
+              if (isExcelErrorCell(cellVal)) return 0;
+              const val = parseFloat(String(cellVal ?? 0).replace(/,/g, ''));
+              return isNaN(val) ? 0 : Math.round(val);
+            };
+
+            if (!agenciesData.some(a => normalizeLicense(a.licenseNo) === cleanLic)) {
+              agenciesData.push({ licenseNo: cleanLic, name: rawAgency });
+              agenciesUpdated = true;
+            }
+
+            const eeQ = parseNum(3), eeP = parseNum(4);
+            const ebQ = parseNum(5), ebP = parseNum(6);
+            const rgQ = parseNum(7), rgP = parseNum(8);
+            const ecQ = parseNum(9), ecP = parseNum(10);
+            const riQ = parseNum(11), riP = parseNum(12);
+            const pcQ = parseNum(13), pcP = parseNum(14);
+            const weQ = parseNum(15), weP = parseNum(16);
+            const wbQ = parseNum(17), wbP = parseNum(18);
+            const ldQ = parseNum(19), ldP = parseNum(20);
+            const liQ = parseNum(21), liP = parseNum(22);
+
+            const breakdown = {
+              ee: (eeQ > 0 || eeP > 0) ? [{ q: eeQ, p: eeQ > 0 ? Math.round(eeP / eeQ) : eeP }] : [],
+              eb: (ebQ > 0 || ebP > 0) ? [{ q: ebQ, p: ebQ > 0 ? Math.round(ebP / ebQ) : ebP }] : [],
+              rg: (rgQ > 0 || rgP > 0) ? [{ q: rgQ, p: rgQ > 0 ? Math.round(rgP / rgQ) : rgP }] : [],
+              ec: (ecQ > 0 || ecP > 0) ? [{ q: ecQ, p: ecQ > 0 ? Math.round(ecP / ecQ) : ecP }] : [],
+              ri: (riQ > 0 || riP > 0) ? [{ q: riQ, p: riQ > 0 ? Math.round(riP / riQ) : riP }] : [],
+              pc: (pcQ > 0 || pcP > 0) ? [{ q: pcQ, p: pcQ > 0 ? Math.round(pcP / pcQ) : pcP }] : [],
+              we: (weQ > 0 || weP > 0) ? [{ q: weQ, p: weQ > 0 ? Math.round(weP / weQ) : weP }] : [],
+              wb: (wbQ > 0 || wbP > 0) ? [{ q: wbQ, p: wbQ > 0 ? Math.round(wbP / wbQ) : wbP }] : [],
+              ld: (ldQ > 0 || ldP > 0) ? [{ q: ldQ, p: ldQ > 0 ? Math.round(ldP / ldQ) : ldP }] : [],
+              li: (liQ > 0 || liP > 0) ? [{ q: liQ, p: liQ > 0 ? Math.round(liP / liQ) : liP }] : []
+            };
+
+            const item = calculateTotalsForRecord({
+              entryDate: importDate, licenseNo: cleanLic, agencyName: resolveAgencyName(cleanLic, rawAgency),
+              emsEnvQty: eeQ, emsEnvPrice: eeP, emsBoxQty: ebQ, emsBoxPrice: ebP,
+              regDomQty: rgQ, regDomPrice: rgP, ecoQty: ecQ, ecoPrice: ecP,
+              rInterQty: riQ, rInterPrice: riP, parcelQty: pcQ, parcelPrice: pcP,
+              emsWorldEnvQty: weQ, emsWorldEnvPrice: weP, emsWorldBoxQty: wbQ, emsWorldBoxPrice: wbP,
+              lcDomQty: ldQ, lcDomPrice: ldP, lcInterQty: liQ, lcInterPrice: liP,
+              breakdown
+            });
+
+            if ((item.totalAmount > 0 || item.totalQty > 0) && isCleanRecordForSheet(item)) {
+              const key = `${item.entryDate}__${cleanLic}`;
+              if (!fileAggMap.has(key)) {
+                fileAggMap.set(key, item);
+              } else {
+                fileAggMap.set(key, mergeRecordValues(fileAggMap.get(key), item));
+              }
+            }
+          }
+
+          if (agenciesUpdated) {
+            agenciesData.sort(compareLicenseNo);
+            safeStorageSet('localAgencies', JSON.stringify(agenciesData));
+            initAgencyDropdown();
+          }
+
+          const importedAggList = Array.from(fileAggMap.values());
+          if (importedAggList.length === 0) {
+            Swal.fire({
+              icon: 'warning',
+              title: 'ไม่พบข้อมูลที่นำเข้าได้',
+              text: skippedErrorRows > 0
+                ? `ข้ามแถวที่เป็น #ERROR! ไป ${skippedErrorRows} แถว และไม่พบข้อมูลที่ถูกต้องครับ`
+                : 'ตรวจสอบรูปแบบคอลัมน์เลขที่ใบอนุญาต ชื่อหน่วยงาน และตัวเลขในไฟล์ให้ถูกต้อง'
+            });
+            input.value = '';
+            return;
+          }
+
+          const existingMatches = importedAggList.filter(inc =>
+            db.some(x => x.entryDate === inc.entryDate && normalizeLicense(x.licenseNo) === normalizeLicense(inc.licenseNo))
+          );
+
+          if (existingMatches.length > 0) {
+            const existingSum = existingMatches.reduce((acc, inc) => {
+              const found = db.find(x => x.entryDate === inc.entryDate && normalizeLicense(x.licenseNo) === normalizeLicense(inc.licenseNo));
+              return {
+                qty: acc.qty + (found ? found.totalQty : 0),
+                amt: acc.amt + (found ? found.totalAmount : 0)
+              };
+            }, { qty: 0, amt: 0 });
+
+            const incomingMatchSum = existingMatches.reduce((acc, inc) => ({
+              qty: acc.qty + inc.totalQty,
+              amt: acc.amt + inc.totalAmount
+            }), { qty: 0, amt: 0 });
+
+            Swal.fire({
+              title: '⚠️ พบข้อมูลเดิมในระบบ!',
+              html: `<div class="text-start small">
+                <div><b>วันที่ Import:</b> ${formatThaiDateLabel(importDate)}</div>
+                <div><b>หน่วยงานที่มีข้อมูลเดิมซ้ำ:</b> ${existingMatches.length} แห่ง (จากทั้งหมด ${importedAggList.length} แห่งในไฟล์)</div>
+                <hr class="my-2">
+                <div><b>ยอดเดิมของหน่วยงานที่ซ้ำ:</b> ${safeFormat(existingSum.qty)} ชิ้น / ${safeFormat(existingSum.amt)} ฿</div>
+                <div><b>ยอดใหม่จากไฟล์ (เฉพาะที่ซ้ำ):</b> ${safeFormat(incomingMatchSum.qty)} ชิ้น / ${safeFormat(incomingMatchSum.amt)} ฿</div>
+                <div class="text-success mt-1"><b>หากเลือกบวกเพิ่ม (เฉพาะที่ซ้ำ):</b> ${safeFormat(existingSum.qty + incomingMatchSum.qty)} ชิ้น / ${safeFormat(existingSum.amt + incomingMatchSum.amt)} ฿</div>
+              </div>`,
+              icon: 'question',
+              showDenyButton: true,
+              showCancelButton: true,
+              confirmButtonText: 'เขียนทับ (Overwrite)',
+              denyButtonText: 'บวกเพิ่มจากเดิม (Accumulate)',
+              cancelButtonText: 'ยกเลิก',
+              confirmButtonColor: '#dc2626',
+              denyButtonColor: '#059669'
+            }).then((res) => {
+              if (res.isConfirmed) {
+                const { nextDb, affectedRecords } = applyImportedRecordsToDb(db, importedAggList, 'overwrite');
+                commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'เขียนทับข้อมูลเดิม', importDate);
+              } else if (res.isDenied) {
+                const { nextDb, affectedRecords } = applyImportedRecordsToDb(db, importedAggList, 'accumulate');
+                commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'บวกเพิ่มจากข้อมูลเดิม', importDate);
+              }
+            });
+          } else {
+            const { nextDb, affectedRecords } = applyImportedRecordsToDb(db, importedAggList, 'overwrite');
+            commitImportedDb(nextDb, affectedRecords, importedAggList, skippedErrorRows, 'เพิ่มข้อมูลใหม่', importDate);
+          }
+
+          input.value = '';
+        } catch (err) {
+          Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'อ่านไฟล์ไม่สำเร็จ: ' + err.message });
+          input.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportBackupData() {
+      let db = safeStorageGet('localCreditDb', '[]');
+      let blob = new Blob([db], { type: "application/json" });
+      let url = URL.createObjectURL(blob);
+      let a = document.createElement('a');
+      a.href = url;
+      a.download = `credit_data_backup_${new Date().toISOString().slice(0,10)}.json`;
       a.click();
     }
 
-    function importJsonBackup(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        try {
-          const arr = JSON.parse(e.target.result);
-          if (!Array.isArray(arr)) throw new Error('ไฟล์สำรองไม่ถูกต้อง');
-          const restored = mergeRecordsIntoLocal(arr);
-          Swal.fire('กู้คืนสำเร็จ', `กู้คืน ${restored} รายการ รวมทั้งหมด ${allRecords.length} รายการ`, 'success');
-        } catch (err) {
-          Swal.fire('กู้คืนไม่สำเร็จ', String(err.message || err), 'error');
-        }
-        event.target.value = '';
-      };
-      reader.readAsText(file);
+    function summarizeRecords(data) {
+      const normalized = (data || []).map(calculateTotalsForRecord);
+      return normalized.reduce((acc, item) => {
+        const emsDomQ = item.emsEnvQty + item.emsBoxQty;
+        const emsDomP = item.emsEnvPrice + item.emsBoxPrice;
+        const regDomQ = item.regDomQty;
+        const regDomP = item.regDomPrice;
+        const ecoQ = item.ecoQty;
+        const ecoP = item.ecoPrice;
+        const rIntQ = item.rInterQty;
+        const rIntP = item.rInterPrice;
+        const parQ = item.parcelQty;
+        const parP = item.parcelPrice;
+        const wEmsQ = item.emsWorldEnvQty + item.emsWorldBoxQty;
+        const wEmsP = item.emsWorldEnvPrice + item.emsWorldBoxPrice;
+        const lcDomQ = item.lcDomQty;
+        const lcDomP = item.lcDomPrice;
+        const lcIntQ = item.lcInterQty;
+        const lcIntP = item.lcInterPrice;
+
+        acc.eeQ += item.emsEnvQty; acc.eeP += item.emsEnvPrice;
+        acc.ebQ += item.emsBoxQty; acc.ebP += item.emsBoxPrice;
+        acc.emsDomQ += emsDomQ; acc.emsDomP += emsDomP;
+        acc.rgQ += regDomQ; acc.rgP += regDomP;
+        acc.ecQ += ecoQ; acc.ecP += ecoP;
+        acc.riQ += rIntQ; acc.riP += rIntP;
+        acc.pcQ += parQ; acc.pcP += parP;
+        acc.weQ += item.emsWorldEnvQty; acc.weP += item.emsWorldEnvPrice;
+        acc.wbQ += item.emsWorldBoxQty; acc.wbP += item.emsWorldBoxPrice;
+        acc.wEmsQ += wEmsQ; acc.wEmsP += wEmsP;
+        acc.ldQ += lcDomQ; acc.ldP += lcDomP;
+        acc.liQ += lcIntQ; acc.liP += lcIntP;
+        acc.totalQ += item.totalQty;
+        acc.totalP += item.totalAmount;
+        return acc;
+      }, {
+        eeQ: 0, eeP: 0, ebQ: 0, ebP: 0, emsDomQ: 0, emsDomP: 0,
+        rgQ: 0, rgP: 0, ecQ: 0, ecP: 0, riQ: 0, riP: 0,
+        pcQ: 0, pcP: 0, weQ: 0, weP: 0, wbQ: 0, wbP: 0, wEmsQ: 0, wEmsP: 0,
+        ldQ: 0, ldP: 0, liQ: 0, liP: 0, totalQ: 0, totalP: 0
+      });
     }
 
-    // --- เริ่มต้นระบบ ---
-    window.addEventListener('DOMContentLoaded', async () => {
-      renderServiceGroups();
-      document.getElementById('entryDate').value = getTodayIso();
-      const savedActor = localStorage.getItem(STORAGE_KEYS.LAST_ACTOR) || '';
-      if (savedActor) document.getElementById('actorName').value = savedActor;
-      updateActorBadge();
-      setupKeyboardNavigation();
-      loadLocalRecords();
+    function fetchReport() {
+      const reportType = document.getElementById('reportType').value;
+      const toggleGroup = document.getElementById('form1ModeToggleGroup');
+      if (toggleGroup) toggleGroup.style.display = reportType === 'form1' ? 'inline-flex' : 'none';
 
-      await promptActorModal(true, 'เริ่มใช้งาน');
-      document.getElementById('licenseNo').focus();
-    });
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      let db = (Array.isArray(rawDb) ? rawDb : [])
+        .filter(x => x && isValidLicenseNo(x.licenseNo) && isValidAgencyName(x.agencyName))
+        .map(calculateTotalsForRecord);
+
+      if (reportType === 'daily') {
+        setPrintOrientation('landscape');
+        const selectedDate = getSelectedEntryDate();
+        if (!selectedDate) {
+          Swal.fire({ icon: 'warning', title: 'กรุณาเลือกวันที่บันทึก (ระบุวัน)', text: 'กรุณาเลือกวันที่ในช่อง "วันที่บันทึก (ระบุวัน)" ก่อนแสดงรายงานประจำวันครับ' });
+          return;
+        }
+        document.getElementById('reportTypeText').textContent = 'รายงานประจำวัน (แนวนอน)';
+        document.getElementById('reportDateTitle').textContent = formatThaiDateLabel(selectedDate);
+        renderMonthlyReport(db.filter(x => x.entryDate === selectedDate));
+      } else {
+        const selectEl = document.getElementById('entryMonthSelect');
+        const selectedMonth = selectEl.value;
+        if (!selectedMonth) return;
+        const monthText = selectEl.options[selectEl.selectedIndex].text;
+        let filtered = db.filter(x => x.entryDate && x.entryDate.startsWith(selectedMonth));
+
+        if (reportType === 'monthly') {
+          setPrintOrientation('landscape');
+          document.getElementById('reportTypeText').textContent = 'รายงานสรุปประจำเดือน (แนวนอน)';
+          document.getElementById('reportDateTitle').textContent = monthText;
+          renderMonthlyReport(filtered);
+        } else if (reportType === 'tnd') {
+          setPrintOrientation('landscape');
+          document.getElementById('reportTypeText').textContent = 'รายงาน TND (แนวนอน)';
+          document.getElementById('reportDateTitle').textContent = monthText;
+          renderTndReport(filtered);
+        } else if (reportType === 'form1') {
+          setPrintOrientation('portrait');
+          document.getElementById('reportTypeText').textContent = 'รายงาน ฟอร์ม 1 (A4 แนวตั้ง)';
+          document.getElementById('reportDateTitle').textContent = monthText;
+          lastForm1Data = filtered;
+          lastForm1MonthText = monthText;
+          renderForm1Report(filtered, monthText);
+        } else if (reportType === 'major') {
+          setPrintOrientation('portrait');
+          document.getElementById('reportTypeText').textContent = 'รายงานลูกค้ารายใหญ่ (A4 แนวตั้ง)';
+          document.getElementById('reportDateTitle').textContent = monthText;
+          renderMajorCustomersReport(filtered, monthText);
+        }
+      }
+    }
+
+    function renderMajorCustomersReport(data, monthText) {
+      const container = document.getElementById('reportPagesContainer');
+      container.innerHTML = '';
+      const normalizedList = (data || []).map(calculateTotalsForRecord);
+      const byPrefix = new Map();
+
+      normalizedList.forEach(item => {
+        if (!isValidLicenseNo(item.licenseNo)) return;
+        const prefix = extractLicensePrefix(item.licenseNo);
+        if (!prefix) return;
+        if (!byPrefix.has(prefix)) {
+          byPrefix.set(prefix, {
+            lcQ: 0, lcP: 0,
+            rQ: 0, rP: 0,
+            ecoQ: 0, ecoP: 0,
+            pQ: 0, pP: 0,
+            eDomQ: 0, eDomP: 0,
+            eIntQ: 0, eIntP: 0,
+            totalP: 0
+          });
+        }
+        const agg = byPrefix.get(prefix);
+        agg.lcQ += item.lcDomQty + item.lcInterQty;
+        agg.lcP += item.lcDomPrice + item.lcInterPrice;
+        agg.rQ += item.regDomQty + item.rInterQty;
+        agg.rP += item.regDomPrice + item.rInterPrice;
+        agg.ecoQ += item.ecoQty;
+        agg.ecoP += item.ecoPrice;
+        agg.pQ += item.parcelQty;
+        agg.pP += item.parcelPrice;
+        agg.eDomQ += item.emsEnvQty + item.emsBoxQty;
+        agg.eDomP += item.emsEnvPrice + item.emsBoxPrice;
+        agg.eIntQ += item.emsWorldEnvQty + item.emsWorldBoxQty;
+        agg.eIntP += item.emsWorldEnvPrice + item.emsWorldBoxPrice;
+        agg.totalP += item.totalAmount;
+      });
+
+      const orderedRows = MAJOR_LICENSE_ORDER.map(code => {
+        const key = String(code).trim();
+        return {
+          code: key,
+          ...(byPrefix.get(key) || {
+            lcQ: 0, lcP: 0,
+            rQ: 0, rP: 0,
+            ecoQ: 0, ecoP: 0,
+            pQ: 0, pP: 0,
+            eDomQ: 0, eDomP: 0,
+            eIntQ: 0, eIntP: 0,
+            totalP: 0
+          })
+        };
+      });
+
+      const grand = orderedRows.reduce((acc, r) => {
+        acc.lcQ += r.lcQ; acc.lcP += r.lcP;
+        acc.rQ += r.rQ; acc.rP += r.rP;
+        acc.ecoQ += r.ecoQ; acc.ecoP += r.ecoP;
+        acc.pQ += r.pQ; acc.pP += r.pP;
+        acc.eDomQ += r.eDomQ; acc.eDomP += r.eDomP;
+        acc.eIntQ += r.eIntQ; acc.eIntP += r.eIntP;
+        acc.totalP += r.totalP;
+        return acc;
+      }, {
+        lcQ: 0, lcP: 0,
+        rQ: 0, rP: 0,
+        ecoQ: 0, ecoP: 0,
+        pQ: 0, pP: 0,
+        eDomQ: 0, eDomP: 0,
+        eIntQ: 0, eIntP: 0,
+        totalP: 0
+      });
+
+      const rawSummary = summarizeRecords(normalizedList);
+      const fmt0 = (n) => (Number(n) || 0).toLocaleString();
+      const rowsHtml = orderedRows.map(r => `
+        <tr>
+          <td class="lic-cell">${r.code}</td>
+          <td class="num-cell text-end">${fmt0(r.lcQ)}</td><td class="num-cell text-end">${fmt0(r.lcP)}</td>
+          <td class="num-cell text-end">${fmt0(r.rQ)}</td><td class="num-cell text-end">${fmt0(r.rP)}</td>
+          <td class="num-cell text-end">${fmt0(r.ecoQ)}</td><td class="num-cell text-end">${fmt0(r.ecoP)}</td>
+          <td class="num-cell text-end">${fmt0(r.pQ)}</td><td class="num-cell text-end">${fmt0(r.pP)}</td>
+          <td class="num-cell text-end">${fmt0(r.eDomQ)}</td><td class="num-cell text-end">${fmt0(r.eDomP)}</td>
+          <td class="num-cell text-end">${fmt0(r.eIntQ)}</td><td class="num-cell text-end">${fmt0(r.eIntP)}</td>
+          <td class="num-cell text-end fw-bold">${fmt0(r.totalP)}</td>
+        </tr>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="major-paper">
+          <div class="d-flex justify-content-between align-items-center mb-2" style="font-size: 14px; font-weight: 700;">
+            <div>รายงาน ลูกค้ารายใหญ่</div>
+            <div>เดือน &nbsp; <span class="text-danger">${monthText}</span></div>
+          </div>
+          <div class="mb-2 small text-secondary">
+            ยอดรวมในตารางลูกค้ารายใหญ่: <b>${fmt0(grand.totalP)} ฿</b> &nbsp;|&nbsp; ยอดรวมข้อมูลทั้งหมดในเดือน: <b>${fmt0(rawSummary.totalQ)} ชิ้น / ${fmt0(rawSummary.totalP)} ฿</b>
+          </div>
+          <table class="major-table">
+            <thead>
+              <tr>
+                <th>เลขที่ใบอนุญาต</th>
+                <th>LC ชิ้น</th><th>เงิน</th>
+                <th>R. ชิ้น</th><th>เงิน</th>
+                <th>eCo ชิ้น</th><th>เงิน</th>
+                <th>P. ชิ้น</th><th>เงิน</th>
+                <th>E ใน ชิ้น</th><th>เงิน</th>
+                <th>E ต่าง ชิ้น</th><th>เงิน</th>
+                <th>รวม</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+            <tfoot>
+              <tr>
+                <td class="text-center">รวม</td>
+                <td class="text-end">${fmt0(grand.lcQ)}</td><td class="text-end">${fmt0(grand.lcP)}</td>
+                <td class="text-end">${fmt0(grand.rQ)}</td><td class="text-end">${fmt0(grand.rP)}</td>
+                <td class="text-end">${fmt0(grand.ecoQ)}</td><td class="text-end">${fmt0(grand.ecoP)}</td>
+                <td class="text-end">${fmt0(grand.pQ)}</td><td class="text-end">${fmt0(grand.pP)}</td>
+                <td class="text-end">${fmt0(grand.eDomQ)}</td><td class="text-end">${fmt0(grand.eDomP)}</td>
+                <td class="text-end">${fmt0(grand.eIntQ)}</td><td class="text-end">${fmt0(grand.eIntP)}</td>
+                <td class="text-end">${fmt0(grand.totalP)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+      document.getElementById('reportSection').style.display = 'block';
+      document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function safeFormat(val) {
+      const num = Number(val);
+      return isNaN(num) ? '0' : num.toLocaleString();
+    }
+
+    function renderMonthlyReport(data) {
+      const container = document.getElementById('reportPagesContainer');
+      container.innerHTML = '';
+      const sortedData = groupAndSortRecords(data);
+
+      if (sortedData.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-4 fs-5">ไม่พบข้อมูลในเงื่อนไขที่เลือก</div>`;
+        document.getElementById('reportSection').style.display = 'block';
+        return;
+      }
+
+      const pageSize = 22, totalPages = Math.ceil(sortedData.length / pageSize);
+      const g = summarizeRecords(sortedData);
+
+      for (let page = 0; page < totalPages; page++) {
+        const pageItems = sortedData.slice(page * pageSize, (page + 1) * pageSize);
+        const isLastPage = (page === totalPages - 1);
+        const pageDiv = document.createElement('div');
+        pageDiv.className = page < totalPages - 1 ? 'page-break mb-2' : 'mb-2';
+        let tableHtml = `
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <small class="fw-bold text-secondary">รายงาน (หน้า ${page + 1} / ${totalPages}) — ผลรวมจำนวนชิ้น: <span class="text-primary">${safeFormat(g.totalQ)} ชิ้น</span> | ยอดรวมเงิน: <span class="text-success">${safeFormat(g.totalP)} ฿</span></small>
+            <small class="text-muted">พิมพ์วันที่: ${new Date().toLocaleDateString('th-TH')}</small>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped table-bordered report-table align-middle m-0">
+              <thead><tr><th>เลขใบอนุญาต</th><th>EMS ซอง</th><th>EMS กล่อง</th><th>ลงทะเบียน</th><th>eCo-Post</th><th>R.ตปท</th><th>พัสดุ</th><th>EMS World ซอง</th><th>EMS World กล่อง</th><th>LC/AO ในปท</th><th>LC/AO ตปท</th><th style="background-color: #0284c7 !important;">รวมชิ้น</th><th style="background-color: #059669 !important;">รวมเงิน (฿)</th></tr></thead>
+              <tbody>`;
+        pageItems.forEach(item => {
+          tableHtml += `<tr><td class="text-center fw-bold">${formatDisplayLicense(item.licenseNo)}</td><td class="text-end">${safeFormat(item.emsEnvQty)} / ${safeFormat(item.emsEnvPrice)}</td><td class="text-end">${safeFormat(item.emsBoxQty)} / ${safeFormat(item.emsBoxPrice)}</td><td class="text-end">${safeFormat(item.regDomQty)} / ${safeFormat(item.regDomPrice)}</td><td class="text-end">${safeFormat(item.ecoQty)} / ${safeFormat(item.ecoPrice)}</td><td class="text-end">${safeFormat(item.rInterQty)} / ${safeFormat(item.rInterPrice)}</td><td class="text-end">${safeFormat(item.parcelQty)} / ${safeFormat(item.parcelPrice)}</td><td class="text-end">${safeFormat(item.emsWorldEnvQty)} / ${safeFormat(item.emsWorldEnvPrice)}</td><td class="text-end">${safeFormat(item.emsWorldBoxQty)} / ${safeFormat(item.emsWorldBoxPrice)}</td><td class="text-end">${safeFormat(item.lcDomQty)} / ${safeFormat(item.lcDomPrice)}</td><td class="text-end">${safeFormat(item.lcInterQty)} / ${safeFormat(item.lcInterPrice)}</td><td class="text-end fw-bold text-primary">${safeFormat(item.totalQty)}</td><td class="text-end fw-bold text-success">${safeFormat(item.totalAmount)}</td></tr>`;
+        });
+        tableHtml += `</tbody>`;
+        if (isLastPage) {
+          tableHtml += `<tfoot><tr class="table-dark text-white fw-bold"><td class="text-center">รวมสุทธิทั้งสิ้น</td><td class="text-end">${safeFormat(g.eeQ)} / ${safeFormat(g.eeP)}</td><td class="text-end">${safeFormat(g.ebQ)} / ${safeFormat(g.ebP)}</td><td class="text-end">${safeFormat(g.rgQ)} / ${safeFormat(g.rgP)}</td><td class="text-end">${safeFormat(g.ecQ)} / ${safeFormat(g.ecP)}</td><td class="text-end">${safeFormat(g.riQ)} / ${safeFormat(g.riP)}</td><td class="text-end">${safeFormat(g.pcQ)} / ${safeFormat(g.pcP)}</td><td class="text-end">${safeFormat(g.weQ)} / ${safeFormat(g.weP)}</td><td class="text-end">${safeFormat(g.wbQ)} / ${safeFormat(g.wbP)}</td><td class="text-end">${safeFormat(g.ldQ)} / ${safeFormat(g.ldP)}</td><td class="text-end">${safeFormat(g.liQ)} / ${safeFormat(g.liP)}</td><td class="text-end text-info">${safeFormat(g.totalQ)}</td><td class="text-end text-warning">${safeFormat(g.totalP)}</td></tr></tfoot>`;
+        }
+        tableHtml += `</table></div>`;
+        pageDiv.innerHTML = tableHtml;
+        container.appendChild(pageDiv);
+      }
+      document.getElementById('reportSection').style.display = 'block';
+      document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function renderTndReport(data) {
+      const container = document.getElementById('reportPagesContainer');
+      container.innerHTML = '';
+      const rows = groupAndSortRecords(data);
+
+      if (rows.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-4 fs-5">ไม่พบข้อมูลในเงื่อนไขที่เลือก</div>`;
+        document.getElementById('reportSection').style.display = 'block';
+        return;
+      }
+
+      const pageSize = 20, totalPages = Math.ceil(rows.length / pageSize);
+      const g = summarizeRecords(rows);
+
+      for (let page = 0; page < totalPages; page++) {
+        const pageItems = rows.slice(page * pageSize, (page + 1) * pageSize);
+        const isLastPage = (page === totalPages - 1);
+        const pageDiv = document.createElement('div');
+        pageDiv.className = page < totalPages - 1 ? 'page-break mb-2' : 'mb-2';
+        let html = `
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <small class="fw-bold text-secondary">รายงาน TND แนวนอน (หน้า ${page + 1} / ${totalPages}) — ผลรวมจำนวนชิ้น: <span class="text-primary">${safeFormat(g.totalQ)} ชิ้น</span> | ยอดรวมเงิน: <span class="text-success">${safeFormat(g.totalP)} ฿</span></small>
+            <small class="text-muted">พิมพ์วันที่: ${new Date().toLocaleDateString('th-TH')}</small>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-striped table-bordered report-table align-middle m-0">
+              <thead>
+                <tr><th rowspan="2">เลขที่ใบอนุญาต</th><th colspan="2">LC/AO ในปท.ธรรมดา</th><th colspan="2">ลงทะเบียน ในประเทศ</th><th colspan="2">LC/AO ตปท.ธรรมดา</th><th colspan="2">ลงทะเบียน ตปท. (R.ตปท)</th><th colspan="2">พัสดุในประเทศ</th><th colspan="2">EMS ในประเทศ (ซอง)</th><th colspan="2">EMS ในประเทศ (กล่อง)</th><th colspan="2">EMS World (ซอง)</th><th colspan="2">EMS World (กล่อง)</th><th colspan="2">eCo-Post</th><th rowspan="2" style="background: #0284c7 !important;">รวมชิ้น</th><th rowspan="2" style="background: #059669 !important;">รวมเงิน</th></tr>
+                <tr><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น/ซอง</th><th>เงิน</th><th>ชิ้น/กล่อง</th><th>เงิน</th><th>ชิ้น/ซอง</th><th>เงิน</th><th>ชิ้น/กล่อง</th><th>เงิน</th><th>ชิ้น</th></tr>
+              </thead>
+              <tbody>`;
+        pageItems.forEach(i => {
+          html += `<tr><td class="text-center fw-bold">${formatDisplayLicense(i.licenseNo)}</td><td class="text-end">${safeFormat(i.lcDomPrice)}</td><td class="text-end">${safeFormat(i.lcDomQty)}</td><td class="text-end">${safeFormat(i.regDomPrice)}</td><td class="text-end">${safeFormat(i.regDomQty)}</td><td class="text-end">${safeFormat(i.lcInterPrice)}</td><td class="text-end">${safeFormat(i.lcInterQty)}</td><td class="text-end">${safeFormat(i.rInterPrice)}</td><td class="text-end">${safeFormat(i.rInterQty)}</td><td class="text-end">${safeFormat(i.parcelPrice)}</td><td class="text-end">${safeFormat(i.parcelQty)}</td><td class="text-end">${safeFormat(i.emsEnvPrice)}</td><td class="text-end">${safeFormat(i.emsEnvQty)}</td><td class="text-end">${safeFormat(i.emsBoxPrice)}</td><td class="text-end">${safeFormat(i.emsBoxQty)}</td><td class="text-end">${safeFormat(i.emsWorldEnvPrice)}</td><td class="text-end">${safeFormat(i.emsWorldEnvQty)}</td><td class="text-end">${safeFormat(i.emsWorldBoxPrice)}</td><td class="text-end">${safeFormat(i.emsWorldBoxQty)}</td><td class="text-end">${safeFormat(i.ecoPrice)}</td><td class="text-end">${safeFormat(i.ecoQty)}</td><td class="text-end fw-bold text-primary">${safeFormat(i.totalQty)}</td><td class="text-end fw-bold text-success">${safeFormat(i.totalAmount)}</td></tr>`;
+        });
+        html += `</tbody>`;
+        if (isLastPage) {
+          html += `<tfoot><tr class="table-dark text-white fw-bold"><td class="text-center">รวมสุทธิทั้งสิ้น</td><td class="text-end">${safeFormat(g.ldP)}</td><td class="text-end">${safeFormat(g.ldQ)}</td><td class="text-end">${safeFormat(g.rgP)}</td><td class="text-end">${safeFormat(g.rgQ)}</td><td class="text-end">${safeFormat(g.liP)}</td><td class="text-end">${safeFormat(g.liQ)}</td><td class="text-end">${safeFormat(g.riP)}</td><td class="text-end">${safeFormat(g.riQ)}</td><td class="text-end">${safeFormat(g.pcP)}</td><td class="text-end">${safeFormat(g.pcQ)}</td><td class="text-end">${safeFormat(g.eeP)}</td><td class="text-end">${safeFormat(g.eeQ)}</td><td class="text-end">${safeFormat(g.ebP)}</td><td class="text-end">${safeFormat(g.ebQ)}</td><td class="text-end">${safeFormat(g.weP)}</td><td class="text-end">${safeFormat(g.weQ)}</td><td class="text-end">${safeFormat(g.wbP)}</td><td class="text-end">${safeFormat(g.wbQ)}</td><td class="text-end">${safeFormat(g.ecP)}</td><td class="text-end">${safeFormat(g.ecQ)}</td><td class="text-end text-info">${safeFormat(g.totalQ)}</td><td class="text-end text-warning">${safeFormat(g.totalP)}</td></tr></tfoot>`;
+        }
+        html += `</table></div>`;
+        pageDiv.innerHTML = html;
+        container.appendChild(pageDiv);
+      }
+      document.getElementById('reportSection').style.display = 'block';
+      document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function switchForm1Mode(mode) {
+      currentForm1Mode = mode;
+      const btnOff = document.getElementById('btnForm1Official'), btnAg = document.getElementById('btnForm1Agency');
+      if (btnOff && btnAg) {
+        btnOff.className = mode === 'official' ? 'btn btn-primary active' : 'btn btn-outline-primary';
+        btnAg.className = mode === 'agency' ? 'btn btn-primary active' : 'btn btn-outline-primary';
+      }
+      renderForm1Report(lastForm1Data, lastForm1MonthText);
+    }
+
+    function renderForm1Report(data, monthText) {
+      const container = document.getElementById('reportPagesContainer');
+      container.innerHTML = '';
+      const groupedRows = groupAndSortRecords(data);
+      const agg = summarizeRecords(groupedRows);
+
+      if (currentForm1Mode === 'agency') {
+        let totalQtyAll = 0, totalAmountAll = 0, rowsHtml = '', indexCount = 1;
+        getSortedAgencies().forEach(ag => {
+          const agLic = normalizeLicense(ag.licenseNo);
+          const matchedRows = groupedRows.filter(x => normalizeLicense(x.licenseNo) === agLic);
+          const agSum = summarizeRecords(matchedRows);
+          totalQtyAll += agSum.totalQ;
+          totalAmountAll += agSum.totalP;
+          rowsHtml += `<tr><td class="text-center">${indexCount++}</td><td class="text-center">${formatDisplayLicense(agLic)}</td><td style="white-space: normal;">${ag.name}</td><td class="text-end">${agSum.totalQ > 0 ? agSum.totalQ.toLocaleString() : '-'}</td><td class="text-end">${agSum.totalP > 0 ? agSum.totalP.toLocaleString() : '-'}</td><td></td></tr>`;
+        });
+        container.innerHTML = `<div class="form1-paper border border-dark"><div><div class="text-center mb-2 pb-1 border-bottom border-dark"><h5 class="fw-bold m-0">ปณฝ.กระทรวงสาธารณสุข 11004 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; (ฟอร์ม 1)</h5><h6 class="fw-bold mt-1 mb-0">รายละเอียดรายได้จากการให้บริการเงินเชื่อ</h6><div class="small mt-1"><span>ประจำเดือน: <strong class="text-danger">${monthText}</strong></span></div></div><table class="table table-bordered form1-table align-middle w-100 mb-2"><thead><tr class="text-center"><th style="width: 8%;">ลำดับที่</th><th style="width: 13%;">รหัสใบอนุญาต</th><th style="width: 42%;">ชื่อหน่วยงาน</th><th style="width: 13%;">จำนวนชิ้น</th><th style="width: 14%;">จำนวนเงิน (บาท)</th><th style="width: 10%;">หมายเหตุ</th></tr></thead><tbody>${rowsHtml}<tr class="fw-bold" style="background-color: #f8fafc;"><td colspan="3" class="text-end">รวมรายได้สุทธิหลังหักส่วนลด (1)</td><td class="text-end text-primary">${totalQtyAll.toLocaleString()}</td><td class="text-end">${totalAmountAll.toLocaleString()}</td><td></td></tr></tbody></table></div><div class="p-2 border border-dark rounded bg-light mt-auto"><div class="row align-items-center small"><div class="col-7"><p class="mb-2"><input type="checkbox" checked disabled> มีสำเนาใบแจ้งหนี้ ป.250 จำนวน 6 ชุด และได้บันทึกข้อมูลบนระบบแล้ว</p><p class="mb-1">จัดทำโดย: ............................................................................</p><p class="mb-0 text-center" style="width: 300px;">( นายเธียรชัย เสนาสี )</p></div><div class="col-5 text-end"><div class="p-2 border border-dark bg-white rounded"><div class="text-muted">ผลรวมจำนวนชิ้น / ยอดเงินรวมทั้งสิ้น</div><div class="fw-bold text-primary">${totalQtyAll.toLocaleString()} ชิ้น</div><div class="fs-5 fw-bold text-danger">${totalAmountAll.toLocaleString()} บาท</div></div></div></div></div></div>`;
+        document.getElementById('reportSection').style.display = 'block';
+        document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+
+      const accountRows = [
+        { no: '1', code: '-', name: 'รายได้ค่าจำหน่ายตราไปรษณียากร', q: 0, p: 0 },
+        { no: '2', code: '-', name: 'รายได้ไปรษณียภัณฑ์ในประเทศ – ธรรมดา (LC/AO)', q: agg.ldQ, p: agg.ldP },
+        { no: '3', code: '-', name: 'รายได้ไปรษณียภัณฑ์ในประเทศ – รับรอง', q: 0, p: 0 },
+        { no: '4', code: '-', name: 'รายได้ไปรษณียภัณฑ์ในประเทศ – ลงทะเบียน (R)', q: agg.rgQ, p: agg.rgP },
+        { no: '5', code: '-', name: 'รายได้ไปรษณียภัณฑ์ในประเทศ – รับประกัน', q: 0, p: 0 },
+        { no: '6', code: '-', name: 'รายได้ไปรษณียภัณฑ์ระหว่างประเทศ – ธรรมดา (LC/AO ตปท.)', q: agg.liQ, p: agg.liP },
+        { no: '7', code: '-', name: 'รายได้ไปรษณียภัณฑ์ระหว่างประเทศ – ลงทะเบียน (R.ตปท.)', q: agg.riQ, p: agg.riP },
+        { no: '8', code: '-', name: 'รายได้ไปรษณียภัณฑ์ระหว่างประเทศ – รับประกัน', q: 0, p: 0 },
+        { no: '9', code: '-', name: 'รายได้บริการพัสดุไปรษณีย์ในประเทศ – ธรรมดา', q: agg.pcQ, p: agg.pcP },
+        { no: '10', code: '-', name: 'รายได้บริการพัสดุไปรษณีย์ในประเทศ – รับประกัน', q: 0, p: 0 },
+        { no: '11', code: '-', name: 'รายได้บริการพัสดุไปรษณีย์ระหว่างประเทศ – ธรรมดา', q: 0, p: 0 },
+        { no: '12', code: '-', name: 'รายได้บริการพัสดุไปรษณีย์ระหว่างประเทศ – รับประกัน', q: 0, p: 0 },
+        { no: '13', code: '-', name: 'รายได้บริการไปรษณีย์ด่วนพิเศษในประเทศ (EMS)', q: agg.emsDomQ, p: agg.emsDomP },
+        { no: '14', code: '-', name: 'รายได้บริการไปรษณียภัณฑ์ด่วนพิเศษระหว่างประเทศ (EMS World)', q: agg.wEmsQ, p: agg.wEmsP },
+        { no: '15', code: '-', name: 'รายได้ค่าตอบรับ – ในประเทศ (ศาล คู่ความ)', q: 0, p: 0 },
+        { no: '16', code: '-', name: 'รายได้ค่าจำหน่ายสินค้าไปรษณีย์', q: 0, p: 0 },
+        { no: '17', code: '-', name: 'รายได้บริการส่งของใหญ่ทางไปรษณีย์ (LOGISPOST / eCo-Post)', q: agg.ecQ, p: agg.ecP },
+        { no: '18', code: '-', name: 'รายได้บริการส่งของใหญ่ทางไปรษณีย์ (ระหว่างประเทศ)', q: 0, p: 0 },
+        { no: '19', code: '-', name: 'รายได้พัสดุไปรษณีย์เก็บเงิน', q: 0, p: 0 },
+        { no: '20', code: '-', name: 'รายได้ค่าธรรมเนียมนอกที่ทำการ', q: 0, p: 0 },
+        { no: '21', code: '-', name: 'ภาษีขาย', q: 0, p: 0 },
+        { no: '22', code: '-', name: 'ภาษีขายไม่ถึงกำหนด (มีภาษีไม่ประกัน)', q: 0, p: 0 }
+      ];
+
+      const fmtVal = (n) => (Number(n) > 0 ? Number(n).toLocaleString() : '-');
+      const bodyHtml = accountRows.map(r => `<tr><td class="text-center">${r.no}</td><td class="text-center">${r.code}</td><td>${r.name}</td><td class="text-end">${fmtVal(r.q)}</td><td class="text-end">${fmtVal(r.p)}</td><td></td></tr>`).join('');
+
+      container.innerHTML = `<div class="form1-paper border border-dark"><div><div class="d-flex justify-content-between align-items-center mb-1"><div class="fw-bold" style="font-size: 13px;">ปณฝ.กระทรวงสาธารณสุข 11004</div><div class="fw-bold" style="font-size: 14px;">รายละเอียดรายได้จากการให้บริการเงินเชื่อ</div><div class="fw-bold" style="font-size: 13px;">(ฟอร์ม 1)</div></div><div class="mb-2" style="font-size: 12.5px;"><strong>ประจำเดือน</strong> &nbsp;&nbsp; <strong class="text-danger">${monthText}</strong></div><table class="table table-bordered form1-table align-middle w-100 mb-1"><thead><tr><th style="width: 7%;">ลำดับที่</th><th style="width: 11%;">รหัสบัญชี</th><th style="width: 44%;">ชื่อบัญชี</th><th style="width: 12%;">จำนวนชิ้น</th><th style="width: 15%;">จำนวนเงินสุทธิหลังหักค่าส่วนลด</th><th style="width: 11%;">หมายเหตุ</th></tr></thead><tbody>${bodyHtml}<tr class="fw-bold"><td></td><td></td><td>รายได้ อื่น ๆ</td><td class="text-end">-</td><td class="text-end">-</td><td></td></tr><tr class="fw-bold" style="background-color: #f1f5f9;"><td colspan="3" class="text-center">รวมรายได้สุทธิหลังหักค่าส่วนลด ( 1 )</td><td class="text-end text-primary">${agg.totalQ > 0 ? agg.totalQ.toLocaleString() : '-'}</td><td class="text-end">${agg.totalP > 0 ? agg.totalP.toLocaleString() : '-'}</td><td></td></tr></tbody></table><table class="table table-bordered form1-sub-table align-middle w-100 mb-1"><thead><tr><th colspan="3" style="width: 62%;">ค่าส่วนลดบริการ</th><th style="width: 12%;"></th><th style="width: 15%;">จำนวนเงิน</th><th style="width: 11%;">หมายเหตุ</th></tr></thead><tbody><tr><td colspan="3">1. ส่วนลดค่าจำหน่ายตราไปรษณียากร</td><td></td><td class="text-end">-</td><td></td></tr><tr><td colspan="3">2. ส่วนลดบริการเงินเชื่อ (C,R,V)</td><td></td><td class="text-end">-</td><td></td></tr><tr><td colspan="3">3. ส่วนลด EMS ระหว่างประเทศ (ชำระรายประทับตรา)</td><td></td><td class="text-end">-</td><td></td></tr><tr><td colspan="3">4. ส่วนลดจำหน่ายสินค้าไปรษณีย์</td><td></td><td class="text-end">-</td><td></td></tr><tr><td colspan="3">5. อื่น ๆ</td><td></td><td class="text-end">-</td><td></td></tr><tr class="fw-bold"><td colspan="3" class="text-center">รวมเงินค่าส่วนลด ( 2 )</td><td></td><td class="text-end">-</td><td></td></tr><tr class="fw-bold"><td colspan="3" class="text-center">จำนวนเงินรวมทั้งสิ้น ( 1+2 )</td><td class="text-end text-primary">${agg.totalQ > 0 ? agg.totalQ.toLocaleString() : '-'}</td><td class="text-end text-danger">${agg.totalP > 0 ? agg.totalP.toLocaleString() : '-'}</td><td></td></tr></tbody></table></div><div class="border border-dark p-2" style="font-size: 11.5px; line-height: 1.35;"><div class="row g-1"><div class="col-7"><div><input type="checkbox" checked disabled> <strong>มีสำเนาใบแจ้งหนี้ ป.250</strong> (เฉพาะโอนเงินผ่าน GFMIS) <strong>6</strong> ฉบับ และได้บันทึก</div><div class="ps-3">ข้อมูล บน <strong>WWW.PRAI</strong> &nbsp; <strong class="text-danger">${monthText}</strong> &nbsp; ตามรายละเอียดข้างต้นครบแล้วถูกต้องตามสำเนา</div><div class="ps-3">ระบบบันทึกใบแจ้งหนี้ ป.250 (เฉพาะโอนเงินผ่าน GFMIS) <strong>6</strong> ฉบับ ( ที่แนบ ) ..............................</div><div><input type="checkbox" disabled> <strong>ไม่มีสำเนาใบแจ้งหนี้ ป.250</strong> (เฉพาะโอนเงินผ่าน GFMIS)</div></div><div class="col-5 border-start border-dark ps-2"><div class="text-center">จัดทำโดย ..............................................</div><div class="text-center mt-1">( นายเธียรชัย เสนาสี )</div><div class="text-center mt-2">หัวหน้าที่ทำการหรือผู้ได้รับมอบหมาย</div><div class="text-center mt-1">........................................................</div></div></div><div class="mt-1 pt-1 border-top border-secondary text-muted" style="font-size: 10.5px;">ส่ง ฟอร์ม 1 พร้อมแบบสำเนาใบแจ้งหนี้ ป.250 (สีฟ้า) ให้ ปน. (น) ภายในวันที่ 5 ของเดือนถัดจากเดือนที่ให้บริการ</div></div></div>`;
+      document.getElementById('reportSection').style.display = 'block';
+      document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function openAnalyticsDashboard() {
+      const rawDb = safeStorageParseJson('localCreditDb', []);
+      let db = (Array.isArray(rawDb) ? rawDb : [])
+        .filter(x => x && isValidLicenseNo(x.licenseNo) && isValidAgencyName(x.agencyName))
+        .map(calculateTotalsForRecord);
+      cachedAnalyticsData = db.map(r => ({
+        date: r.entryDate, totalPrice: r.totalAmount, totalQty: r.totalQty,
+        emsPrice: r.emsEnvPrice + r.emsBoxPrice, regPrice: r.regDomPrice, ecoPrice: r.ecoPrice,
+        parcelPrice: r.parcelPrice, worldPrice: r.emsWorldEnvPrice + r.emsWorldBoxPrice,
+        lcaPrice: r.lcDomPrice + r.lcInterPrice + r.rInterPrice
+      }));
+      const yearSelect = document.getElementById('chartYearSelect');
+      const currentYear = new Date().getFullYear();
+      let yearsSet = new Set([currentYear]);
+      cachedAnalyticsData.forEach(r => { const y = parseInt(r.date.substring(0, 4)); if (!isNaN(y)) yearsSet.add(y); });
+      yearSelect.innerHTML = '';
+      Array.from(yearsSet).sort((a, b) => b - a).forEach(y => {
+        let opt = document.createElement('option'); opt.value = y; opt.textContent = `ปี พ.ศ. ${y + 543}`; yearSelect.appendChild(opt);
+      });
+      document.getElementById('chartMonthSelect').value = String(new Date().getMonth() + 1).padStart(2, '0');
+      document.getElementById('analyticsSection').style.display = 'block';
+      updateAnalyticsFilterUI();
+      document.getElementById('analyticsSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function updateAnalyticsFilterUI() {
+      const periodType = document.getElementById('chartPeriodType').value;
+      const yearSelect = document.getElementById('chartYearSelect'), monthSelect = document.getElementById('chartMonthSelect');
+      if (periodType === 'daily') { yearSelect.style.display = 'block'; monthSelect.style.display = 'block'; }
+      else if (periodType === 'monthly' || periodType === 'quarterly') { yearSelect.style.display = 'block'; monthSelect.style.display = 'none'; }
+      else { yearSelect.style.display = 'none'; monthSelect.style.display = 'none'; }
+      renderAnalyticsCharts();
+    }
+
+    function renderAnalyticsCharts() {
+      const periodType = document.getElementById('chartPeriodType').value;
+      const selectedYear = document.getElementById('chartYearSelect').value, selectedMonth = document.getElementById('chartMonthSelect').value;
+      let labels = [], revData = [], qtyData = [], serviceTotals = { ems: 0, reg: 0, eco: 0, parcel: 0, world: 0, lca: 0 };
+      const thaiMonthsShort = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+
+      if (periodType === 'daily') {
+        const yearNum = parseInt(selectedYear), monthNum = parseInt(selectedMonth), daysInMonth = new Date(yearNum, monthNum, 0).getDate(), ymPrefix = `${selectedYear}-${selectedMonth}`;
+        for (let d = 1; d <= daysInMonth; d++) { labels.push(`วันที่ ${d}`); revData.push(0); qtyData.push(0); }
+        cachedAnalyticsData.forEach(r => {
+          if (r.date.startsWith(ymPrefix)) {
+            const dayIdx = parseInt(r.date.substring(8, 10)) - 1;
+            if (dayIdx >= 0 && dayIdx < daysInMonth) { revData[dayIdx] += r.totalPrice; qtyData[dayIdx] += r.totalQty; }
+            serviceTotals.ems += r.emsPrice; serviceTotals.reg += r.regPrice; serviceTotals.eco += r.ecoPrice; serviceTotals.parcel += r.parcelPrice; serviceTotals.world += r.worldPrice; serviceTotals.lca += r.lcaPrice;
+          }
+        });
+        document.getElementById('mainChartTitle').textContent = `เปรียบเทียบรายวัน ประจำเดือน ${thaiMonthsShort[monthNum - 1]} ${yearNum + 543}`;
+      } else if (periodType === 'monthly') {
+        labels = [...thaiMonthsShort]; revData = new Array(12).fill(0); qtyData = new Array(12).fill(0);
+        cachedAnalyticsData.forEach(r => {
+          if (r.date.startsWith(selectedYear)) {
+            const mIdx = parseInt(r.date.substring(5, 7)) - 1;
+            if (mIdx >= 0 && mIdx < 12) { revData[mIdx] += r.totalPrice; qtyData[mIdx] += r.totalQty; }
+            serviceTotals.ems += r.emsPrice; serviceTotals.reg += r.regPrice; serviceTotals.eco += r.ecoPrice; serviceTotals.parcel += r.parcelPrice; serviceTotals.world += r.worldPrice; serviceTotals.lca += r.lcaPrice;
+          }
+        });
+        document.getElementById('mainChartTitle').textContent = `เปรียบเทียบรายเดือน ประจำปี พ.ศ. ${parseInt(selectedYear) + 543}`;
+      } else if (periodType === 'quarterly') {
+        labels = ['ไตรมาส 1 (ม.ค.-มี.ค.)', 'ไตรมาส 2 (เม.ย.-มิ.ย.)', 'ไตรมาส 3 (ก.ค.-ก.ย.)', 'ไตรมาส 4 (ต.ค.-ธ.ค.)']; revData = [0, 0, 0, 0]; qtyData = [0, 0, 0, 0];
+        cachedAnalyticsData.forEach(r => {
+          if (r.date.startsWith(selectedYear)) {
+            const qIdx = Math.floor((parseInt(r.date.substring(5, 7)) - 1) / 3);
+            if (qIdx >= 0 && qIdx < 4) { revData[qIdx] += r.totalPrice; qtyData[qIdx] += r.totalQty; }
+            serviceTotals.ems += r.emsPrice; serviceTotals.reg += r.regPrice; serviceTotals.eco += r.ecoPrice; serviceTotals.parcel += r.parcelPrice; serviceTotals.world += r.worldPrice; serviceTotals.lca += r.lcaPrice;
+          }
+        });
+        document.getElementById('mainChartTitle').textContent = `เปรียบเทียบรายไตรมาส ประจำปี พ.ศ. ${parseInt(selectedYear) + 543}`;
+      } else {
+        let yearMap = {};
+        cachedAnalyticsData.forEach(r => {
+          const y = parseInt(r.date.substring(0, 4));
+          if (!isNaN(y)) { if (!yearMap[y]) yearMap[y] = { rev: 0, qty: 0 }; yearMap[y].rev += r.totalPrice; yearMap[y].qty += r.totalQty; }
+          serviceTotals.ems += r.emsPrice; serviceTotals.reg += r.regPrice; serviceTotals.eco += r.ecoPrice; serviceTotals.parcel += r.parcelPrice; serviceTotals.world += r.worldPrice; serviceTotals.lca += r.lcaPrice;
+        });
+        Object.keys(yearMap).sort((a, b) => a - b).forEach(y => { labels.push(`ปี พ.ศ. ${parseInt(y) + 543}`); revData.push(yearMap[y].rev); qtyData.push(yearMap[y].qty); });
+        document.getElementById('mainChartTitle').textContent = `เปรียบเทียบภาพรวมรายปีทั้งหมด`;
+      }
+
+      const totalRev = revData.reduce((a, b) => a + b, 0), totalQty = qtyData.reduce((a, b) => a + b, 0);
+      const activePeriods = revData.filter(v => v > 0).length || 1, avgRev = Math.round(totalRev / activePeriods);
+      const serviceNames = { ems: 'EMS ในประเทศ', reg: 'ลงทะเบียน', eco: 'eCo-Post', parcel: 'พัสดุในประเทศ', world: 'EMS World', lca: 'LC/AO ธรรมดา' };
+      let topSvc = '-', maxSvcVal = 0;
+      for (let k in serviceTotals) { if (serviceTotals[k] > maxSvcVal) { maxSvcVal = serviceTotals[k]; topSvc = serviceNames[k]; } }
+
+      document.getElementById('kpiTotalRev').textContent = totalRev.toLocaleString() + ' ฿';
+      document.getElementById('kpiTotalQty').textContent = totalQty.toLocaleString() + ' ชิ้น';
+      document.getElementById('kpiAvgRev').textContent = avgRev.toLocaleString() + ' ฿';
+      document.getElementById('kpiTopService').textContent = topSvc;
+
+      if (mainChartInstance) mainChartInstance.destroy();
+      mainChartInstance = new Chart(document.getElementById('mainAnalyticsChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'รายได้ (บาท)', data: revData, backgroundColor: 'rgba(37, 99, 235, 0.78)', borderColor: '#1d4ed8', borderWidth: 1, borderRadius: 6, yAxisID: 'y', order: 2 },
+            { label: 'ปริมาณงาน (ชิ้น)', data: qtyData, type: 'line', borderColor: '#f59e0b', backgroundColor: '#f59e0b', borderWidth: 3, pointRadius: 4, tension: 0.3, yAxisID: 'y1', order: 1 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          scales: {
+            y: { type: 'linear', position: 'left', title: { display: true, text: 'รายได้ (บาท)', font: { family: 'Kanit', weight: 'bold' } }, beginAtZero: true },
+            y1: { type: 'linear', position: 'right', title: { display: true, text: 'ปริมาณงาน (ชิ้น)', font: { family: 'Kanit', weight: 'bold' } }, beginAtZero: true, grid: { drawOnChartArea: false } }
+          },
+          plugins: { legend: { labels: { font: { family: 'Kanit', size: 13 } } } }
+        }
+      });
+
+      if (doughnutChartInstance) doughnutChartInstance.destroy();
+      doughnutChartInstance = new Chart(document.getElementById('serviceShareChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: ['EMS ในปท.', 'ลงทะเบียน', 'eCo-Post', 'พัสดุ', 'EMS World', 'LC/AO'],
+          datasets: [{ data: [serviceTotals.ems, serviceTotals.reg, serviceTotals.eco, serviceTotals.parcel, serviceTotals.world, serviceTotals.lca], backgroundColor: ['#f97316', '#ec4899', '#06b6d4', '#eab308', '#8b5cf6', '#64748b'], borderWidth: 2 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { family: 'Kanit', size: 12 } } } } }
+      });
+    }
+
+    migrateLocalDb();
+    initAgencyDropdown();
+    initMonthDropdown();
+    initForm();
+    updateRecordCountBadge();
+    updateSheetStatusLabel();
   </script>
 </body>
 </html>
