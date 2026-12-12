@@ -156,6 +156,87 @@
       line-height: 1.2;
     }
 
+
+    .p251-paper {
+      width: 100%;
+      margin: auto;
+      background: #ffffff;
+      padding: 8px 10px;
+      color: #000000;
+      box-sizing: border-box;
+    }
+    .p251-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 4px;
+    }
+    .p251-title {
+      flex: 1;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: #000000;
+    }
+    .p251-code {
+      min-width: 56px;
+      text-align: right;
+      font-size: 13px;
+      font-weight: 700;
+      color: #000000;
+    }
+    .p251-submeta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #000000;
+    }
+    .p251-red {
+      color: #dc2626;
+      font-weight: 700;
+    }
+    .p251-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      font-family: 'Kanit', sans-serif;
+      color: #000000;
+      table-layout: fixed;
+    }
+    .p251-table th,
+    .p251-table td {
+      border: 1px solid #000000;
+      padding: 3px 4px;
+      line-height: 1.22;
+      word-wrap: break-word;
+    }
+    .p251-table th {
+      text-align: center;
+      vertical-align: middle;
+      font-weight: 600;
+      background-color: #f8fafc;
+      color: #000000;
+    }
+    .p251-amt {
+      text-align: right;
+      color: #1d4ed8;
+      font-weight: 600;
+    }
+    .p251-gf {
+      text-align: center;
+      color: #dc2626;
+      font-weight: 700;
+    }
+    .p251-foot td {
+      font-weight: 700;
+      background-color: #f1f5f9;
+      color: #000000;
+    }
+
     @media print {
       body * { visibility: hidden !important; }
       #reportSection, #reportSection * { visibility: visible !important; }
@@ -175,6 +256,12 @@
       .form1-table th { background-color: #e2e8f0 !important; font-size: 11.5px !important; padding: 3px 5px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .form1-table td { font-size: 11.5px !important; padding: 2.5px 5px !important; }
       .form1-sub-table th, .form1-sub-table td { font-size: 11px !important; padding: 2px 5px !important; }
+
+      .p251-paper { width: 100% !important; padding: 1mm 2mm !important; margin: 0 !important; }
+      .p251-table { font-size: 9.5pt !important; }
+      .p251-table th, .p251-table td { padding: 2px 3px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .p251-amt { color: #1d4ed8 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .p251-gf { color: #dc2626 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
   </style>
 </head>
@@ -187,6 +274,7 @@
       <div class="mt-2 mt-md-0 d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-sheet-cfg btn-action" onclick="configureSheetUrlModal()"><i class="bi bi-link-45deg"></i> ตั้งค่า Sheet</button>
         <button type="button" class="btn btn-sheet btn-action" onclick="syncLocalToGoogleSheet()"><i class="bi bi-cloud-upload"></i> ส่งขึ้น Sheet</button>
+        <button type="button" class="btn btn-outline-success btn-action bg-white" onclick="pullRecordsFromGoogleSheet()"><i class="bi bi-cloud-download"></i> ดึงจาก Sheet</button>
         <input type="file" id="agencyFileInput" accept=".xlsx, .xls, .csv, .json" style="display: none;" onchange="processAgencyImport(this)">
         <button type="button" class="btn btn-agency btn-action" onclick="document.getElementById('agencyFileInput').click()"><i class="bi bi-building-add"></i> Import รายชื่อหน่วยงาน</button>
         <button type="button" class="btn btn-backup btn-action" onclick="manageAgenciesModal()"><i class="bi bi-building-gear"></i> แก้ไขรายชื่อ</button>
@@ -221,6 +309,11 @@
       </div>
       <div class="col-md-5">
         <label class="form-label fw-bold mb-1 fs-6 text-dark">2. หน่วยงานผู้ส่ง / โหลดข้อมูลเพื่อแก้ไข</label>
+        <div class="input-group input-group-sm mb-1">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+          <input type="text" class="form-control" id="agencyQuickFilter" placeholder="พิมพ์เลขใบอนุญาต หรือชื่อหน่วยงานเพื่อกรอง..." oninput="filterAgencyDropdown(this.value)">
+          <button class="btn btn-outline-secondary" type="button" onclick="clearAgencyFilter()" title="ล้างคำค้นหา"><i class="bi bi-x-lg"></i></button>
+        </div>
         <div class="input-group">
           <select class="form-select form-select-lg fw-bold" id="licenseNo" onchange="autoFillAgency()">
             <option value="">-- เลือกหน่วยงาน --</option>
@@ -237,6 +330,7 @@
             <option value="tnd">📊 รายงาน TND (แนวนอน)</option>
             <option value="form1">📄 รายงาน ฟอร์ม 1 (A4 แนวตั้ง)</option>
             <option value="major">🏢 รายงานลูกค้ารายใหญ่ (A4 แนวตั้ง)</option>
+            <option value="p251">📋 รายงาน ป.251 (บัญชีควบคุมเงินเชื่อ)</option>
           </select>
           <select class="form-select form-select-lg fw-bold" id="entryMonthSelect" style="display: none;"></select>
           <button class="btn btn-report px-3" type="button" onclick="fetchReport()"><i class="bi bi-search"></i> แสดงรายงาน</button>
@@ -354,6 +448,7 @@
           <button type="button" class="btn btn-outline-primary" id="btnForm1Agency" onclick="switchForm1Mode('agency')">ตารางรายหน่วยงาน</button>
         </div>
         <div>
+          <button class="btn btn-outline-primary btn-action me-2 no-print" onclick="exportCurrentReportToExcel()"><i class="bi bi-file-earmark-excel"></i> Export Excel</button>
           <button class="btn btn-success btn-action me-2 no-print" onclick="window.print()"><i class="bi bi-printer"></i> พิมพ์รายงาน</button>
           <button class="btn btn-sm btn-outline-secondary no-print" onclick="document.getElementById('reportSection').style.display='none'">ซ่อน</button>
         </div>
@@ -534,23 +629,41 @@
       el.textContent = url ? 'Google Sheet: พร้อมเชื่อมต่อ (ตั้งค่า URL แล้ว)' : 'Google Sheet: ยังไม่ได้ตั้งค่า URL';
     }
 
+    function isValidWebAppUrl(url) {
+      return /^https:\/\/script\.google\.com\/macros\/(u\/\d+\/)?s\/[A-Za-z0-9_-]+\/exec(\?.*)?$/i.test(String(url || '').trim());
+    }
+
     function configureSheetUrlModal() {
       const currentUrl = getSheetUrl();
       Swal.fire({
         title: 'ตั้งค่า URL Google Apps Script Web App',
-        html: `<p class="small text-muted text-start mb-2">วางลิงก์ Web App ที่ได้จากการ Deploy ใน Google Apps Script (ลงท้ายด้วย <code>/exec</code>)</p>
+        html: `<p class="small text-muted text-start mb-2">วางลิงก์ Web App ที่ได้จากการ Deploy ใน Google Apps Script (ต้องขึ้นต้นด้วย <code>https://script.google.com/macros/s/</code> และลงท้ายด้วย <code>/exec</code>)</p>
                <input id="swalGsUrl" type="url" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${currentUrl}">`,
-        width: '600px',
+        width: '620px',
         showCancelButton: true,
         confirmButtonText: 'บันทึก URL',
         cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#059669'
+        confirmButtonColor: '#059669',
+        preConfirm: () => {
+          const val = (document.getElementById('swalGsUrl')?.value || '').trim();
+          if (!val) return '';
+          if (!isValidWebAppUrl(val)) {
+            Swal.showValidationMessage('รูปแบบ URL ไม่ถูกต้อง — ต้องใช้ลิงก์ Web App (/exec) ไม่ใช่ลิงก์หน้าแก้ไข (/edit) หรือลิงก์ Google Sheet ครับ');
+            return false;
+          }
+          return val;
+        }
       }).then(res => {
         if (res.isConfirmed) {
-          const val = (document.getElementById('swalGsUrl').value || '').trim();
+          const val = res.value || '';
           safeStorageSet(GS_URL_STORAGE_KEY, val);
           updateSheetStatusLabel();
-          Swal.fire({ icon: 'success', title: 'บันทึก URL แล้ว', timer: 1300, showConfirmButton: false });
+          Swal.fire({
+            icon: 'success',
+            title: val ? 'บันทึก URL Web App แล้ว' : 'ล้างการตั้งค่า URL แล้ว',
+            timer: 1300,
+            showConfirmButton: false
+          });
         }
       });
     }
@@ -619,7 +732,13 @@
       for (let c = 0; c < chunks.length; c++) {
         const batch = chunks[c];
         const payload = actionType === 'delete'
-          ? { action: 'delete', actorName, clientTime, records: batch, deleteKeys: batch.map(r => `${r.entryDate}__${normalizeLicense(r.licenseNo)}`) }
+          ? {
+              action: 'delete',
+              actorName,
+              clientTime,
+              records: batch,
+              deleteKeys: batch.map(r => `${r.entryDate}__${normalizeLicense(r.licenseNo)}`)
+            }
           : { action: 'upsert', actorName, clientTime, records: batch };
 
         await fetch(url, {
@@ -1051,7 +1170,127 @@
         if (result.isConfirmed) {
           agenciesData = [...defaultAgencies].sort(compareLicenseNo);
           safeStorageSet('localAgencies', JSON.stringify(agenciesData));
-          migrateLocalDb();
+          async function pullRecordsFromGoogleSheet() {
+      const url = getSheetUrl();
+      if (!url) {
+        Swal.fire({ icon: 'warning', title: 'ยังไม่ได้ตั้งค่า Web App URL', text: 'กรุณากดปุ่ม "ตั้งค่า Sheet" เพื่อวาง URL ของ Google Apps Script ก่อนครับ' });
+        return;
+      }
+
+      Swal.fire({
+        title: 'กำลังดึงข้อมูลจาก Google Sheet...',
+        text: 'โปรดรอสักครู่ ระบบกำลังดาวน์โหลดข้อมูลล่าสุด',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      try {
+        const fetchUrl = `${url}${url.includes('?') ? '&' : '?'}action=fetch`;
+        const resp = await fetch(fetchUrl, { method: 'GET' });
+        const json = await resp.json();
+        if (!json || json.ok === false) {
+          throw new Error(json?.error || 'ไม่สามารถอ่านข้อมูลจาก Google Sheet ได้');
+        }
+
+        const remoteRecords = (Array.isArray(json.records) ? json.records : [])
+          .filter(r => r && isValidLicenseNo(r.licenseNo) && isValidAgencyName(r.agencyName))
+          .map(calculateTotalsForRecord);
+
+        if (remoteRecords.length === 0) {
+          Swal.fire({ icon: 'info', title: 'ไม่พบข้อมูลใน Google Sheet', text: 'ยังไม่มีรายการบันทึกในชีต Credit_Records ครับ' });
+          return;
+        }
+
+        const choice = await Swal.fire({
+          icon: 'question',
+          title: `พบข้อมูลใน Sheet ${remoteRecords.length} รายการ`,
+          html: `<div class="text-start small">
+            <div>คุณต้องการนำเข้าข้อมูลลงเครื่องนี้แบบใด?</div>
+            <ul class="mt-2 mb-0">
+              <li><b>ผสานข้อมูล (Merge):</b> อัปเดตรายการที่ตรงกันและเก็บรายการในเครื่องที่ยังไม่ส่งไว้</li>
+              <li><b>แทนที่ทั้งหมด (Replace):</b> ล้างข้อมูลในเครื่องแล้วใช้ตาม Google Sheet ทั้งหมด</li>
+            </ul>
+          </div>`,
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'ผสานข้อมูล (Merge)',
+          denyButtonText: 'แทนที่ทั้งหมด (Replace)',
+          cancelButtonText: 'ยกเลิก',
+          confirmButtonColor: '#059669',
+          denyButtonColor: '#d97706'
+        });
+
+        if (choice.isDismissed) return;
+
+        let finalDb = [];
+        if (choice.isDenied) {
+          finalDb = remoteRecords;
+        } else {
+          const localRaw = safeStorageParseJson('localCreditDb', []);
+          const map = new Map();
+          (Array.isArray(localRaw) ? localRaw : []).map(calculateTotalsForRecord).forEach(r => {
+            map.set(`${r.entryDate}__${normalizeLicense(r.licenseNo)}`, r);
+          });
+          remoteRecords.forEach(r => {
+            map.set(`${r.entryDate}__${normalizeLicense(r.licenseNo)}`, r);
+          });
+          finalDb = Array.from(map.values());
+        }
+
+        if (Array.isArray(json.agencies) && json.agencies.length > 0) {
+          const validAg = json.agencies.filter(a => isValidLicenseNo(a.licenseNo) && isValidAgencyName(a.name));
+          if (validAg.length > 0) {
+            agenciesData = validAg.sort(compareLicenseNo);
+            safeStorageSet('localAgencies', JSON.stringify(agenciesData));
+            initAgencyDropdown();
+          }
+        }
+
+        safeStorageSet('localCreditDb', JSON.stringify(finalDb));
+        updateRecordCountBadge();
+        if (document.getElementById('reportSection').style.display !== 'none') {
+          fetchReport();
+        }
+
+        Swal.fire({
+          icon: 'success',
+          title: 'ดึงข้อมูลสำเร็จ!',
+          text: `อัปเดตข้อมูลในเครื่องเรียบร้อย รวมทั้งหมด ${finalDb.length} รายการ`,
+          timer: 2000,
+          showConfirmButton: false
+        });
+      } catch (err) {
+        Swal.fire({
+          icon: 'error',
+          title: 'ดึงข้อมูลไม่สำเร็จ',
+          text: err.message || 'ตรวจสอบสิทธิ์ Deploy ของ Apps Script (ต้องตั้งเป็น Anyone / ทุกคน)'
+        });
+      }
+    }
+
+    function exportCurrentReportToExcel() {
+      const container = document.getElementById('reportPagesContainer');
+      const tables = container ? container.querySelectorAll('table') : [];
+      if (!tables || tables.length === 0) {
+        Swal.fire({ icon: 'warning', title: 'ยังไม่มีตารางรายงาน', text: 'กรุณากดแสดงรายงานก่อนทำการ Export Excel ครับ' });
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const reportType = document.getElementById('reportType').value || 'report';
+      const dateTitle = (document.getElementById('reportDateTitle')?.textContent || '').trim().replace(/\s+/g, '_');
+
+      tables.forEach((tbl, idx) => {
+        const ws = XLSX.utils.table_to_sheet(tbl, { raw: false });
+        const sheetName = tables.length === 1 ? reportType.toUpperCase() : `${reportType.toUpperCase()}_${idx + 1}`;
+        XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+      });
+
+      const fileName = `Credit_${reportType}_${dateTitle || 'export'}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+    }
+
+    migrateLocalDb();
           initAgencyDropdown();
           updateRecordCountBadge();
           if (document.getElementById('reportSection').style.display !== 'none') fetchReport();
@@ -1228,16 +1467,46 @@
       document.getElementById('dbRecordCount').textContent = `ข้อมูลในระบบ: ${db.length} รายการ | รวม ${totalQtyAll.toLocaleString()} ชิ้น (${totalAmtAll.toLocaleString()} ฿)`;
     }
 
-    function initAgencyDropdown() {
+    function initAgencyDropdown(filterKeyword = '') {
       const select = document.getElementById('licenseNo');
-      select.innerHTML = '<option value="">-- เลือกหน่วยงาน --</option>';
-      getSortedAgencies().forEach(item => {
+      const prevVal = select.value;
+      const kw = String(filterKeyword || '').trim().toLowerCase();
+      const sorted = getSortedAgencies();
+      const filtered = kw
+        ? sorted.filter(item => {
+            const cleanLic = normalizeLicense(item.licenseNo).toLowerCase();
+            const dispLic = formatDisplayLicense(cleanLic).toLowerCase();
+            const name = String(item.name || '').toLowerCase();
+            return cleanLic.includes(kw) || dispLic.includes(kw) || name.includes(kw);
+          })
+        : sorted;
+
+      select.innerHTML = `<option value="">-- เลือกหน่วยงาน (${filtered.length} แห่ง) --</option>`;
+      filtered.forEach(item => {
         const cleanLic = normalizeLicense(item.licenseNo);
         let opt = document.createElement('option');
         opt.value = cleanLic;
         opt.textContent = `${formatDisplayLicense(cleanLic)} - ${item.name}`;
         select.appendChild(opt);
       });
+
+      if (prevVal && filtered.some(x => normalizeLicense(x.licenseNo) === prevVal)) {
+        select.value = prevVal;
+      } else if (kw && filtered.length === 1) {
+        select.value = normalizeLicense(filtered[0].licenseNo);
+        autoFillAgency();
+      }
+    }
+
+    function filterAgencyDropdown(val) {
+      initAgencyDropdown(val);
+    }
+
+    function clearAgencyFilter() {
+      const inp = document.getElementById('agencyQuickFilter');
+      if (inp) inp.value = '';
+      initAgencyDropdown('');
+      autoFillAgency();
     }
 
     function autoFillAgency() {
@@ -1278,7 +1547,6 @@
       }
     }
 
-    // --- กด Enter ข้ามไปช่องถัดไปโดยข้ามช่องผลรวม (readonly) / กด Shift+Enter ไปบันทึกข้อมูลทันที ---
     function getEditableNumericInputs() {
       return Array.from(document.querySelectorAll('.service-card input[type="number"].big-input'))
         .filter(el => !el.readOnly && !el.disabled && el.offsetParent !== null);
@@ -2089,6 +2357,11 @@
           document.getElementById('reportTypeText').textContent = 'รายงานลูกค้ารายใหญ่ (A4 แนวตั้ง)';
           document.getElementById('reportDateTitle').textContent = monthText;
           renderMajorCustomersReport(filtered, monthText);
+        } else if (reportType === 'p251') {
+          setPrintOrientation('landscape');
+          document.getElementById('reportTypeText').textContent = 'รายงาน ป.251 (บัญชีควบคุมเงินเชื่อ)';
+          document.getElementById('reportDateTitle').textContent = monthText;
+          renderP251Report(filtered, monthText, selectedMonth);
         }
       }
     }
@@ -2221,6 +2494,172 @@
       `;
       document.getElementById('reportSection').style.display = 'block';
       document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function formatThaiShortMonthYear(ymStr) {
+      if (!ymStr || !/^\d{4}-\d{2}$/.test(String(ymStr).trim())) return '';
+      const [yStr, mStr] = String(ymStr).trim().split('-');
+      const beYearShort = String((parseInt(yStr, 10) + 543) % 100).padStart(2, '0');
+      const shortMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const mIdx = parseInt(mStr, 10) - 1;
+      return `${shortMonths[mIdx] || mStr}${beYearShort}`;
+    }
+
+    function renderP251Report(data, monthText, selectedMonthYm = '') {
+      const container = document.getElementById('reportPagesContainer');
+      container.innerHTML = '';
+
+      const grouped = groupAndSortRecords(data || []);
+      const groupedMap = new Map();
+      grouped.forEach(rec => {
+        groupedMap.set(normalizeLicense(rec.licenseNo), rec);
+      });
+
+      // รวมรายชื่อหน่วยงานทั้งหมดจากระบบ + หน่วยงานที่มีข้อมูลในเดือนที่เลือก
+      const allLicSet = new Set();
+      getSortedAgencies().forEach(ag => allLicSet.add(normalizeLicense(ag.licenseNo)));
+      grouped.forEach(rec => allLicSet.add(normalizeLicense(rec.licenseNo)));
+
+      const sortedLics = Array.from(allLicSet)
+        .filter(lic => isValidLicenseNo(lic))
+        .sort(compareLicenseNo);
+
+      // เอาเฉพาะหน่วยที่มียอดฝากส่ง (> 0) และรันลำดับที่ใหม่ 1, 2, 3, ...
+      const activeDepositRows = [];
+      sortedLics.forEach(lic => {
+        const rec = groupedMap.get(lic);
+        const amount = Number(rec?.totalAmount || 0);
+        if (amount <= 0) return;
+
+        const agencyName = resolveAgencyName(lic, rec?.agencyName || '');
+        const invDateLabel = rec?.entryDate
+          ? formatThaiShortMonthYear(String(rec.entryDate).slice(0, 7))
+          : formatThaiShortMonthYear(selectedMonthYm);
+
+        activeDepositRows.push({
+          seq: activeDepositRows.length + 1,
+          customerName: agencyName,
+          licenseNo: formatDisplayLicense(lic),
+          invoiceDate: invDateLabel,
+          p250No: 'A11004-',
+          amount: amount,
+          followUp1: '',
+          followUp2: '',
+          graceDueDate: '',
+          paidDate: '',
+          remark: 'GF.'
+        });
+      });
+
+      if (activeDepositRows.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-4 fs-5">ไม่พบหน่วยงานที่มียอดฝากส่งในเดือน ${escapeHtmlText(monthText)}</div>`;
+        document.getElementById('reportSection').style.display = 'block';
+        return;
+      }
+
+      const monthParts = String(monthText || '').trim().split(/\s+/);
+      const thaiMonthLabel = monthParts[0] || monthText || '';
+      const thaiYearLabel = monthParts[1] || '';
+
+      const pageSize = 24;
+      const totalPages = Math.ceil(activeDepositRows.length / pageSize);
+      const grandTotalAmount = activeDepositRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+      for (let page = 0; page < totalPages; page++) {
+        const pageItems = activeDepositRows.slice(page * pageSize, (page + 1) * pageSize);
+        const isLastPage = page === totalPages - 1;
+        const pageDiv = document.createElement('div');
+        pageDiv.className = page < totalPages - 1 ? 'page-break mb-3' : 'mb-2';
+
+        const rowsHtml = pageItems.map(item => `
+          <tr>
+            <td class="text-center">${item.seq}</td>
+            <td>${escapeHtmlText(item.customerName)}</td>
+            <td class="text-center">${escapeHtmlText(item.licenseNo)}</td>
+            <td class="text-center">${escapeHtmlText(item.invoiceDate)}</td>
+            <td class="text-center">${escapeHtmlText(item.p250No)}</td>
+            <td class="p251-amt">${Number(item.amount).toLocaleString()}</td>
+            <td class="text-center">${escapeHtmlText(item.followUp1)}</td>
+            <td class="text-center">${escapeHtmlText(item.followUp2)}</td>
+            <td class="text-center">${escapeHtmlText(item.graceDueDate)}</td>
+            <td class="text-center">${escapeHtmlText(item.paidDate)}</td>
+            <td class="p251-gf">${escapeHtmlText(item.remark)}</td>
+          </tr>
+        `).join('');
+
+        const footHtml = isLastPage
+          ? `<tr class="p251-foot">
+              <td colspan="5" class="text-center">รวมทั้งสิ้น (${activeDepositRows.length} หน่วยที่มียอดฝากส่ง)</td>
+              <td class="p251-amt">${grandTotalAmount.toLocaleString()}</td>
+              <td colspan="5"></td>
+            </tr>`
+          : '';
+
+        pageDiv.innerHTML = `
+          <div class="p251-paper border border-dark">
+            <div class="p251-top">
+              <div style="width: 82px;">
+                <svg width="74" height="24" viewBox="0 0 120 40" aria-label="Thailand Post">
+                  <polygon points="8,8 88,8 70,18 22,18" fill="#ed1c24"/>
+                  <polygon points="24,20 72,20 96,32 42,26" fill="#9ca3af"/>
+                </svg>
+              </div>
+              <div class="p251-title">บัญชีควบคุมการรับชำระค่าบริการเป็นเงินเชื่อ ให้ธุรการเก็บไว้</div>
+              <div class="p251-code">ป.251</div>
+            </div>
+            <div class="p251-submeta">
+              <span>ปณฝ.กระทรวงสาธารณสุข 11004</span>
+              <span>สพ.3</span>
+              <span>
+                ประจำเดือน
+                <span class="p251-red" style="margin: 0 8px;">${escapeHtmlText(thaiMonthLabel)}</span>
+                <span class="p251-red">${escapeHtmlText(thaiYearLabel)}</span>
+              </span>
+              <span>หน้า ${page + 1} / ${totalPages}</span>
+            </div>
+            <div class="d-flex justify-content-end mb-1" style="font-size: 10.5px; color: #475569;">
+              <span>${getActorHeaderHtml()}</span>
+            </div>
+            <table class="p251-table">
+              <thead>
+                <tr>
+                  <th rowspan="2" style="width: 4.5%;">ลำดับ<br>ที่</th>
+                  <th rowspan="2" style="width: 24.5%;">ชื่อผู้ฝากส่ง</th>
+                  <th rowspan="2" style="width: 8%;">เลขที่ใบ<br>อนุญาต</th>
+                  <th colspan="3">รายการใช้บริการ</th>
+                  <th colspan="2">การติดตามหนี้ค้างชำระ</th>
+                  <th rowspan="2" style="width: 9%;">ว.ด.ป.<br>ครบกำหนด<br>ขอผ่อนผัน</th>
+                  <th rowspan="2" style="width: 9%;">ว.ด.ป.<br>ที่ชำระเงิน</th>
+                  <th rowspan="2" style="width: 6.5%;">หมายเหตุ</th>
+                </tr>
+                <tr>
+                  <th style="width: 7.5%;">วันที่ส่งใบ<br>แจ้งหนี้</th>
+                  <th style="width: 11%;">เล่มที่ / เลขที่<br>ป.250</th>
+                  <th style="width: 8%;">จำนวนเงิน</th>
+                  <th style="width: 6%;">ครั้งที่ 1<br>ว.ด.ป.</th>
+                  <th style="width: 6%;">ครั้งที่ 2<br>ว.ด.ป.</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+                ${footHtml}
+              </tbody>
+            </table>
+          </div>
+        `;
+        container.appendChild(pageDiv);
+      }
+
+      document.getElementById('reportSection').style.display = 'block';
+      document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function escapeHtmlText(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function safeFormat(val) {
