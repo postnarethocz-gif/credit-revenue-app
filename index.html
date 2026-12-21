@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>ระบบบันทึกรายได้เงินเชื่อ (Offline + Google Sheet Sync)</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style id="dynamicPrintStyle">
+    @media print { @page { size: A4 landscape; margin: 3mm; } }
+  </style>
+
+  <style>
+    body { background-color: #f1f5f9; font-family: 'Kanit', sans-serif; padding: 12px 12px 115px 12px; font-size: 16px; }
+    .card-container { background: #ffffff; border-radius: 16px; padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); max-width: 1320px; margin: auto; }
+    .clean-header-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(255, 255, 255, 0.85); border: 1px solid #cbd5e1; border-radius: 14px; margin-bottom: 14px; }
+    .header-title { color: #b91c1c; font-weight: 700; font-size: 1.35rem; display: flex; align-items: center; gap: 8px; }
+    .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn-glass { display: inline-flex; align-items: center; gap: 6px; font-size: 0.92rem; font-weight: 600; border-radius: 10px; padding: 7px 13px; border: 1px solid transparent; cursor: pointer; }
+    .btn-save-solid { background: linear-gradient(135deg, #059669, #10b981); color: #ffffff; }
+    .btn-glass-green { background: rgba(16, 185, 129, 0.1); color: #047857; border-color: rgba(16, 185, 129, 0.28); }
+    .btn-glass-blue { background: rgba(2, 132, 199, 0.09); color: #0369a1; border-color: rgba(2, 132, 199, 0.25); }
+    .btn-glass-purple { background: rgba(124, 58, 237, 0.09); color: #6d28d9; border-color: rgba(124, 58, 237, 0.25); }
+    .btn-glass-neutral { background: rgba(100, 116, 139, 0.08); color: #475569; border-color: rgba(100, 116, 139, 0.22); }
+    .btn-glass-amber { background: rgba(245, 158, 11, 0.12); color: #b45309; border-color: rgba(245, 158, 11, 0.3); }
+    .btn-glass-danger { background: rgba(220, 38, 38, 0.08); color: #dc2626; border-color: rgba(220, 38, 38, 0.25); }
+    .clean-footer-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; padding: 12px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; }
+
+    .floating-save-bar { position: fixed; right: 20px; bottom: 20px; z-index: 1045; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; background: rgba(15, 23, 42, 0.94); box-shadow: 0 12px 28px rgba(15, 23, 42, 0.32); }
+
+    .floating-stats-bar {
+      position: fixed; left: 20px; bottom: 20px; z-index: 1040;
+      width: min(620px, calc(100vw - 260px));
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 16px;
+      padding: 10px 14px; box-shadow: 0 14px 34px rgba(15, 23, 42, 0.34);
+    }
+    .floating-stats-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.85rem; }
+    .floating-stats-title { font-weight: 600; color: #e2e8f0; display: inline-flex; align-items: center; gap: 6px; }
+    .floating-stats-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .fstat-item { background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; padding: 6px; text-align: center; line-height: 1.2; }
+    .fstat-item span { display: block; font-size: 0.7rem; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fstat-item strong { display: block; font-size: 0.8rem; color: #facc15; margin-top: 2px; white-space: nowrap; }
+    .fstat-item.accent-qty strong { color: #38bdf8; }
+    .fstat-item.accent-amt strong { color: #4ade80; }
+    .floating-stats-bar.is-collapsed .floating-stats-grid { display: none; }
+    .floating-stats-bar.is-collapsed .floating-stats-head { margin-bottom: 0; }
+
+    @media (max-width: 992px) {
+      .floating-stats-bar { left: 12px; right: 12px; bottom: 78px; width: auto; }
+      .floating-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    .agency-picker-wrap { position: relative; flex: 1 1 auto; }
+    .agency-dropdown-list {
+      position: absolute; top: 100%; left: 0; min-width: 520px; max-width: 680px; z-index: 1060;
+      max-height: 320px; overflow-y: auto; background: #fff; border: 2px solid #2563eb; border-top: none;
+      border-radius: 0 0 12px 12px; box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22); display: none;
+    }
+    .agency-dropdown-item {
+      padding: 8px 14px; cursor: pointer; border-bottom: 1px solid #f1f5f9;
+      display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 0.95rem;
+    }
+    .agency-dropdown-item:hover, .agency-dropdown-item.active { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+    .agency-license-badge {
+      font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; color: #1d4ed8;
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 8px; text-align: center;
+    }
+    .agency-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0f172a; }
+
+    .upload-progress-wrap { display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+    .net-status-bar { border-radius: 10px; padding: 10px 15px; font-weight: bold; margin-bottom: 15px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.95rem; background-color: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+
+    .service-card { border-radius: 12px; border: 2px solid #e2e8f0; margin-bottom: 18px; background: #fff; overflow: hidden; }
+    .service-header { padding: 10px 16px; font-weight: bold; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .bg-h-ems { background-color: #ffedd5; color: #9a3412; border-bottom: 2px solid #fed7aa; }
+    .bg-h-reg { background-color: #fce7f3; color: #9d174d; border-bottom: 2px solid #fbcfe8; }
+    .bg-h-par { background-color: #fef9c3; color: #854d0e; border-bottom: 2px solid #fef08a; }
+    .bg-h-wor { background-color: #ffedd5; color: #c2410c; border-bottom: 2px solid #fed7aa; }
+    .bg-h-lca { background-color: #e2e8f0; color: #334155; border-bottom: 2px solid #cbd5e1; }
+    .service-body { padding: 12px 16px; }
+    .form-label-lg { font-size: 0.9rem; font-weight: bold; color: #475569; margin-bottom: 2px; }
+    .big-input { text-align: right; font-size: 1.15rem !important; font-weight: bold; height: 42px; border: 2px solid #cbd5e1; border-radius: 6px; }
+    .big-input:disabled { background-color: #f1f5f9 !important; color: #94a3b8 !important; }
+    .btn-del-row { color: #dc2626; font-size: 1.3rem; cursor: pointer; }
+
+    .btn-report { background-color: #2563eb; color: white; border: none; font-weight: bold; }
+    .report-card { background-color: #fff; border-radius: 12px; border: 2px solid #2563eb; padding: 18px; margin-top: 25px; }
+    .analytics-card { background-color: #fff; border-radius: 12px; border: 2px solid #7c3aed; padding: 20px; margin-top: 25px; }
+    .kpi-box { border-radius: 12px; padding: 14px; color: white; }
+
+    .report-table { font-size: 11px !important; white-space: nowrap; color: #0f172a; }
+    .report-table th { background-color: #1e293b !important; color: white !important; text-align: center; vertical-align: middle; padding: 3px 4px !important; }
+    .report-table td { border-color: #cbd5e1 !important; padding: 3px 4px !important; }
+    .report-table-split th, .report-table-split td { font-size: 10.5px !important; padding: 2.5px 3px !important; text-align: center; vertical-align: middle; }
+
+    .form1-paper { width: 210mm; min-height: 297mm; margin: auto; background: #fff; padding: 7mm 8mm; color: #000; box-sizing: border-box; }
+    .form1-title { text-align: center; font-size: 15px; font-weight: 700; }
+    .form1-sub { text-align: center; font-size: 13.5px; font-weight: 600; margin-bottom: 4px; }
+    .form1-meta { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .form1-table { width: 100%; border-collapse: collapse; font-size: 11.5px; color: #000; }
+    .form1-table th, .form1-table td { border: 1px solid #000; padding: 2px 5px; line-height: 1.2; vertical-align: middle; }
+    .form1-table th { background: #e2e8f0; font-weight: 700; text-align: center; }
+    .form1-sign-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 10px; margin-top: 8px; font-size: 11px; line-height: 1.35; }
+    .form1-sign-box { border: 1px solid #000; padding: 6px 8px; }
+
+    .major-paper { width: 210mm; min-height: 297mm; margin: auto; background: #fff; padding: 8mm 6mm; color: #000; box-sizing: border-box; }
+    .major-table { width: 100%; border-collapse: collapse; font-size: 12.5px; color: #000; }
+    .major-table th, .major-table td { border: 1px solid #000; padding: 3.5px 4px; }
+    .major-table th { background: #e2e8f0; text-align: center; }
+
+    .p251-paper { width: 100%; max-width: 287mm; margin: auto; background: #fff; padding: 6mm; color: #000; }
+    .p251-header-table { width: 100%; border-collapse: collapse; margin-bottom: 4px; font-size: 13px; }
+    .p251-table { width: 100%; border-collapse: collapse; font-size: 11.5px; color: #000; }
+    .p251-table th, .p251-table td { border: 1px solid #000 !important; padding: 2.5px 4px; vertical-align: middle; }
+    .p251-table th { background: #f8fafc !important; text-align: center; }
+    .p251-amt { text-align: right; }
+    .p251-center { text-align: center; }
+
+    @media print {
+      body { padding: 0 !important; background: #fff !important; }
+      body * { visibility: hidden !important; }
+      #reportSection, #reportSection * { visibility: visible !important; }
+      #reportSection { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+      .floating-save-bar, .floating-stats-bar, .no-print, button { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card-container">
+    <div class="clean-header-bar no-print">
+      <div class="header-title"><i class="bi bi-mailbox2"></i> ระบบบันทึกรายได้เงินเชื่อ (Offline + Google Sheet Sync)</div>
+      <div class="action-group">
+        <button type="button" class="btn-glass btn-glass-green" onclick="syncLocalToGoogleSheet()"><i class="bi bi-cloud-upload"></i> ส่งขึ้น Sheet</button>
+        <button type="button" class="btn-glass btn-glass-green" onclick="pullRecordsFromGoogleSheet(false)"><i class="bi bi-cloud-download"></i> ดึงจาก Sheet</button>
+
+        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="triggerExcelImportCheck(this)">
+        <input type="file" id="agencyFileInput" accept=".xlsx, .xls, .csv, .json" style="display: none;" onchange="processAgencyImport(this)">
+        <div class="dropdown">
+          <button class="btn-glass btn-glass-blue dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-file-earmark-arrow-up"></i> Import</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><button type="button" class="dropdown-item" onclick="handleImportButtonClick()">Import ข้อมูลรายวัน (Excel/CSV)</button></li>
+            <li><button type="button" class="dropdown-item" onclick="document.getElementById('agencyFileInput').click()">Import รายชื่อหน่วยงาน</button></li>
+          </ul>
+        </div>
+
+        <button type="button" class="btn-glass btn-glass-purple" onclick="openAnalyticsDashboard()"><i class="bi bi-bar-chart-line-fill"></i> กราฟวิเคราะห์</button>
+        <button type="button" class="btn-glass btn-glass-neutral" onclick="confirmClearGrid()"><i class="bi bi-eraser"></i> ล้างฟอร์ม</button>
+        <button type="button" class="btn-glass btn-save-solid" onclick="preSubmitData()"><i class="bi bi-floppy"></i> บันทึกข้อมูล</button>
+      </div>
+    </div>
+
+    <div class="upload-progress-wrap no-print" id="uploadProgressWrap">
+      <div class="d-flex justify-content-between align-items-center mb-1 small fw-bold">
+        <span id="uploadProgressLabel">กำลังดำเนินการ...</span>
+        <span id="uploadProgressPct" class="text-primary">0%</span>
+      </div>
+      <div class="progress" style="height: 12px; border-radius: 999px;">
+        <div class="progress-bar progress-bar-striped progress-bar-animated bg-success" id="uploadProgressBar" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <div class="net-status-bar no-print">
+      <div><i class="bi bi-hdd-fill"></i> <span id="entryDateBanner">กรุณาเลือก "วันที่บันทึก (ระบุวัน)" ก่อนกรอกข้อมูล</span></div>
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <span class="badge bg-dark" id="clientDeviceBadge">เครื่อง: -</span>
+        <span class="badge bg-warning text-dark d-none" id="presenceAlertBadge"></span>
+        <small id="sheetSyncStatus">Google Sheet: ยังไม่ได้ตั้งค่า URL</small>
+        <small id="dbRecordCount">ข้อมูลในระบบ: 0 รายการ</small>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3 bg-light p-3 rounded-3 border no-print">
+      <div class="col-md-3">
+        <label class="form-label fw-bold mb-1 text-danger">1. วันที่บันทึก (ระบุวัน) *</label>
+        <input type="date" class="form-control form-control-lg fw-bold border-danger" id="entryDate" onchange="onEntryDateChanged()">
+      </div>
+      <div class="col-md-5">
+        <label class="form-label fw-bold mb-1 text-dark">2. ค้นหาหน่วยงาน / โหลดข้อมูลเพื่อแก้ไข</label>
+        <div class="input-group">
+          <div class="agency-picker-wrap">
+            <input type="text" class="form-control form-control-lg fw-bold" id="licenseNo"
+              placeholder="พิมพ์เลขที่ใบอนุญาตหรือชื่อหน่วยงาน..."
+              autocomplete="off"
+              onfocus="openAgencyDropdown()"
+              oninput="filterAgencyDropdown()"
+              onkeydown="onAgencyInputKeydown(event)">
+            <div class="agency-dropdown-list" id="agencyDropdownList"></div>
+          </div>
+          <button class="btn btn-outline-secondary fw-bold px-2" type="button" onclick="clearAgencySearch(true)"><i class="bi bi-x-lg"></i></button>
+          <button class="btn btn-warning fw-bold px-3 text-dark" type="button" onclick="loadDataForEdit()"><i class="bi bi-pencil-square"></i> โหลดแก้ไข</button>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-bold mb-1 text-primary">3. ประเภทรายงาน</label>
+        <div class="input-group">
+          <select class="form-select form-select-lg fw-bold text-primary" id="reportType" onchange="toggleReportInput()">
+            <option value="daily">📅 รายงานประจำวัน</option>
+            <option value="monthly">📊 รายงานสรุปประจำเดือน</option>
+            <option value="tnd">📊 รายงาน TND</option>
+            <option value="form1">📄 รายงาน ฟอร์ม 1 (A4 แนวตั้ง)</option>
+            <option value="major">🏢 ลูกค้ารายใหญ่ (A4 แนวตั้ง)</option>
+            <option value="p251">📋 รายงาน ป.251 (A4 แนวนอน)</option>
+          </select>
+          <select class="form-select form-select-lg fw-bold" id="entryMonthSelect" style="display: none; min-width: 130px;"></select>
+          <button class="btn btn-report px-3" type="button" onclick="fetchReport()"><i class="bi bi-search"></i> แสดง</button>
+        </div>
+      </div>
+      <input type="hidden" id="agencyName">
+    </div>
+
+    <div class="service-card no-print">
+      <div class="service-header bg-h-ems"><span>1. EMS ในประเทศ (ซอง / กล่อง)</span><button type="button" class="btn btn-sm btn-outline-danger" onclick="addRow('ems')">+ เพิ่ม EMS</button></div>
+      <div class="service-body"><div id="container-ems"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-reg"><span>2. R ลงทะเบียน / eCo-Post / R.ตปท.</span><button type="button" class="btn btn-sm btn-outline-danger" onclick="addRow('reg')">+ เพิ่ม ลงทะเบียน</button></div>
+      <div class="service-body"><div id="container-reg"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-par"><span>3. พัสดุในประเทศ</span><button type="button" class="btn btn-sm btn-outline-warning text-dark" onclick="addRow('parcel')">+ เพิ่ม พัสดุ</button></div>
+      <div class="service-body"><div id="container-parcel"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-wor"><span>4. EMS World (ซอง / กล่อง)</span><button type="button" class="btn btn-sm btn-outline-danger" onclick="addRow('world')">+ เพิ่ม EMS World</button></div>
+      <div class="service-body"><div id="container-world"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-lca"><span>5. LC/AO ธรรมดา (ในประเทศ / ต่างประเทศ)</span><button type="button" class="btn btn-sm btn-outline-secondary" onclick="addRow('lca')">+ เพิ่ม LC/AO</button></div>
+      <div class="service-body"><div id="container-lca"></div></div>
+    </div>
+
+    <div id="analyticsSection" class="analytics-card no-print" style="display: none;">
+      <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+        <h5 class="fw-bold m-0" style="color: #6d28d9;">แดชบอร์ดวิเคราะห์ปริมาณงานและรายได้</h5>
+        <div class="d-flex gap-2">
+          <select class="form-select fw-bold" id="chartYearSelect" style="width: auto;" onchange="renderAnalyticsCharts()"></select>
+          <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('analyticsSection').style.display='none'">ปิด</button>
+        </div>
+      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-6"><div class="kpi-box" style="background:#059669;"><div>รายได้รวม</div><div class="fs-4 fw-bold" id="kpiTotalRev">0 ฿</div></div></div>
+        <div class="col-6"><div class="kpi-box" style="background:#2563eb;"><div>จำนวนชิ้นรวม</div><div class="fs-4 fw-bold" id="kpiTotalQty">0 ชิ้น</div></div></div>
+      </div>
+      <div style="height: 300px;"><canvas id="trendChartCanvas"></canvas></div>
+    </div>
+
+    <div id="reportSection" class="report-card" style="display: none;">
+      <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <h5 class="fw-bold text-primary m-0" id="reportTitle">รายงาน</h5>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-info text-white fw-bold" onclick="exportReportToExcel()">ส่งออก Excel</button>
+          <button type="button" class="btn btn-success fw-bold" onclick="printReport()">พิมพ์รายงาน</button>
+        </div>
+      </div>
+      <div id="reportContent"></div>
+    </div>
+
+    <div class="clean-footer-bar no-print">
+      <div class="small text-secondary fw-semibold">ทิป: กด Enter ไปช่องถัดไป | Shift+Enter บันทึก</div>
+      <div class="action-group">
+        <button type="button" class="btn-glass btn-glass-amber" onclick="openSheetSettingsModal()"><i class="bi bi-link-45deg"></i> ตั้งค่า Sheet URL</button>
+        <button type="button" class="btn-glass btn-glass-neutral" onclick="manageAgenciesModal()">จัดการหน่วยงาน</button>
+        <button type="button" class="btn-glass btn-glass-blue" onclick="exportBackupJSON()">สำรอง JSON</button>
+        <button type="button" class="btn-glass btn-glass-purple" onclick="document.getElementById('backupFileInput').click()">กู้คืน JSON</button>
+        <input type="file" id="backupFileInput" accept=".json" style="display: none;" onchange="restoreBackupJSON(this)">
+        <button type="button" class="btn-glass btn-glass-danger" onclick="clearAllLocalData()">ล้างข้อมูลทั้งหมด</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="floating-stats-bar no-print" id="floatingStatsBar">
+    <div class="floating-stats-head">
+      <span class="floating-stats-title"><i class="bi bi-speedometer2"></i> สถิติรายการที่กรอก</span>
+      <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" id="toggleStatsBtn" onclick="toggleFloatingStats()">ย่อ</button>
+    </div>
+    <div class="floating-stats-grid" id="floatingStatsBody">
+      <div class="fstat-item"><span>EMS ในปท.</span><strong id="sumEmsDom">0.00 ฿</strong></div>
+      <div class="fstat-item"><span>ลงทะเบียน</span><strong id="sumReg">0.00 ฿</strong></div>
+      <div class="fstat-item"><span>พัสดุ</span><strong id="sumParcel">0.00 ฿</strong></div>
+      <div class="fstat-item"><span>EMS World</span><strong id="sumWorld">0.00 ฿</strong></div>
+      <div class="fstat-item"><span>LC/AO</span><strong id="sumLca">0.00 ฿</strong></div>
+      <div class="fstat-item accent-qty"><span>รวมชิ้น</span><strong id="grandQty">0 ชิ้น</strong></div>
+      <div class="fstat-item accent-amt"><span>ยอดสุทธิ</span><strong id="grandTotal">0.00 ฿</strong></div>
+    </div>
+  </div>
+
+  <div class="floating-save-bar no-print">
+    <button type="button" class="btn btn-sm btn-outline-light" onclick="confirmClearGrid()">ล้าง</button>
+    <button type="button" class="btn btn-success fw-bold px-3" onclick="preSubmitData()">บันทึกข้อมูล</button>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const STORAGE_KEY_RECORDS = 'credit_mail_records_v1';
+    const STORAGE_KEY_AGENCIES = 'credit_mail_agencies_v1';
+    const STORAGE_KEY_SHEET_URL = 'credit_mail_google_sheet_url_v1';
+    const STORAGE_KEY_DEVICE_ID = 'credit_mail_device_id_v1';
+
+    const NUMERIC_FIELDS = [
+      'emsEnvQty', 'emsEnvPrice', 'emsBoxQty', 'emsBoxPrice',
+      'regDomQty', 'regDomPrice', 'ecoQty', 'ecoPrice',
+      'rInterQty', 'rInterPrice', 'parcelQty', 'parcelPrice',
+      'emsWorldEnvQty', 'emsWorldEnvPrice', 'emsWorldBoxQty', 'emsWorldBoxPrice',
+      'lcDomQty', 'lcDomPrice', 'lcInterQty', 'lcInterPrice',
+      'totalQty', 'totalAmount'
+    ];
+
+    const SERVICE_OPTIONS = {
+      ems: [{ label: 'EMS ซอง', qtyField: 'emsEnvQty', priceField: 'emsEnvPrice' }, { label: 'EMS กล่อง', qtyField: 'emsBoxQty', priceField: 'emsBoxPrice' }],
+      reg: [{ label: 'R ลงทะเบียน', qtyField: 'regDomQty', priceField: 'regDomPrice' }, { label: 'eCo-Post', qtyField: 'ecoQty', priceField: 'ecoPrice' }, { label: 'R.ตปท.', qtyField: 'rInterQty', priceField: 'rInterPrice' }],
+      parcel: [{ label: 'พัสดุในประเทศ', qtyField: 'parcelQty', priceField: 'parcelPrice' }],
+      world: [{ label: 'EMS World ซอง', qtyField: 'emsWorldEnvQty', priceField: 'emsWorldEnvPrice' }, { label: 'EMS World กล่อง', qtyField: 'emsWorldBoxQty', priceField: 'emsWorldBoxPrice' }],
+      lca: [{ label: 'LC/AO ในประเทศ', qtyField: 'lcDomQty', priceField: 'lcDomPrice' }, { label: 'LC/AO ต่างประเทศ', qtyField: 'lcInterQty', priceField: 'lcInterPrice' }]
+    };
+
+    let agenciesList = [];
+    let activeAgencyDropdownIndex = -1;
+    let currentReportData = [];
+    let currentReportType = '';
+    let currentReportDateOrMonth = '';
+    let pendingExcelRows = [];
+    let trendChartInstance = null;
+
+    function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m])); }
+    function isInvalidDateString(s) { return /GMT|UTC|Invalid Date/i.test(String(s || '')); }
+    function parseNum(v) {
+      if (typeof v === 'number') return isFinite(v) ? v : 0;
+      const s = String(v ?? '').replace(/[,฿\s]/g, '').trim();
+      if (!s || s === '-') return 0;
+      const n = parseFloat(s);
+      return isFinite(n) ? n : 0;
+    }
+    function formatMoney(n) { return (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function formatLicenseDisplay(lic) {
+      const clean = String(lic || '').replace(/\s+/g, '').trim();
+      const m = clean.match(/^(\d+)\/(\d+)$/);
+      if (!m) return String(lic || '').replace(/\s*\/\s*/g, '/').trim();
+      return `${m[1].padStart(3, '0')}/${m[2]}`;
+    }
+
+    function toggleFloatingStats() {
+      const box = document.getElementById('floatingStatsBar');
+      const btn = document.getElementById('toggleStatsBtn');
+      if (!box || !btn) return;
+      const collapsed = box.classList.toggle('is-collapsed');
+      btn.textContent = collapsed ? 'ขยาย' : 'ย่อ';
+    }
+
+    function setUploadProgress(show, label = '', pct = 0) {
+      const wrap = document.getElementById('uploadProgressWrap');
+      if (!wrap) return;
+      if (!show) { wrap.style.display = 'none'; return; }
+      const p = Math.max(0, Math.min(100, Math.round(pct)));
+      wrap.style.display = 'block';
+      document.getElementById('uploadProgressLabel').textContent = label;
+      document.getElementById('uploadProgressPct').textContent = p + '%';
+      document.getElementById('uploadProgressBar').style.width = p + '%';
+    }
+
+    function registerAgency(license, name) {
+      const lic = String(license || '').trim();
+      const agName = String(name || '').trim();
+      if (!lic || !agName || isInvalidDateString(lic) || isInvalidDateString(agName)) return;
+      const idx = agenciesList.findIndex(a => String(a.license).trim() === lic);
+      if (idx >= 0) agenciesList[idx].name = agName;
+      else agenciesList.push({ license: lic, name: agName });
+      localStorage.setItem(STORAGE_KEY_AGENCIES, JSON.stringify(agenciesList));
+    }
+
+    function resolveAgencyFromInput(rawVal) {
+      const v = String(rawVal || '').trim();
+      if (!v) return null;
+      const prefix = v.split(' - ')[0].trim();
+      return agenciesList.find(a =>
+        String(a.license).trim() === v || String(a.license).trim() === prefix ||
+        `${a.license} - ${a.name}` === v || String(a.name).trim() === v
+      ) || null;
+    }
+
+    function getSelectedLicenseNo() {
+      const raw = document.getElementById('licenseNo').value.trim();
+      if (!raw) return '';
+      const found = resolveAgencyFromInput(raw);
+      return found ? String(found.license).trim() : raw.split(' - ')[0].trim();
+    }
+
+    function openAgencyDropdown() { filterAgencyDropdown(); document.getElementById('agencyDropdownList').style.display = 'block'; }
+    function closeAgencyDropdown() { document.getElementById('agencyDropdownList').style.display = 'none'; activeAgencyDropdownIndex = -1; }
+    function clearAgencySearch(focusInput = true) {
+      document.getElementById('licenseNo').value = '';
+      document.getElementById('agencyName').value = '';
+      if (focusInput) { document.getElementById('licenseNo').focus(); openAgencyDropdown(); }
+    }
+
+    function filterAgencyDropdown() {
+      const q = document.getElementById('licenseNo').value.trim().toLowerCase();
+      const listEl = document.getElementById('agencyDropdownList');
+      const matches = agenciesList.filter(a => !q || String(a.license).toLowerCase().includes(q) || String(a.name).toLowerCase().includes(q));
+      activeAgencyDropdownIndex = -1;
+      if (!matches.length) { listEl.innerHTML = '<div class="p-2 text-muted small">ไม่พบหน่วยงานที่ค้นหา</div>'; return; }
+      listEl.innerHTML = matches.map((a, idx) => `
+        <div class="agency-dropdown-item" data-idx="${idx}" onmousedown="selectAgencyItem('${escapeHtml(a.license)}', '${escapeHtml(a.name)}')">
+          <span class="agency-license-badge">${escapeHtml(formatLicenseDisplay(a.license))}</span>
+          <span class="agency-name-text" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</span>
+        </div>
+      `).join('');
+    }
+
+    function selectAgencyItem(license, name) {
+      document.getElementById('licenseNo').value = `${license} - ${name}`;
+      document.getElementById('agencyName').value = name;
+      closeAgencyDropdown();
+      sendHeartbeat();
+      const firstInput = document.querySelector('.row-qty:not(:disabled)');
+      if (firstInput) { firstInput.focus(); firstInput.select(); }
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.agency-picker-wrap') && !e.target.closest('[onclick*="clearAgencySearch"]')) closeAgencyDropdown();
+    });
+
+    function onAgencyInputKeydown(e) {
+      const listEl = document.getElementById('agencyDropdownList');
+      const items = Array.from(listEl.querySelectorAll('.agency-dropdown-item'));
+      if (e.key === 'ArrowDown') {
+        e.preventDefault(); openAgencyDropdown();
+        if (items.length) {
+          activeAgencyDropdownIndex = Math.min(items.length - 1, activeAgencyDropdownIndex + 1);
+          items.forEach((it, i) => it.classList.toggle('active', i === activeAgencyDropdownIndex));
+          items[activeAgencyDropdownIndex].scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (items.length) {
+          activeAgencyDropdownIndex = Math.max(0, activeAgencyDropdownIndex - 1);
+          items.forEach((it, i) => it.classList.toggle('active', i === activeAgencyDropdownIndex));
+          items[activeAgencyDropdownIndex].scrollIntoView({ block: 'nearest' });
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (listEl.style.display === 'block' && items.length) {
+          items[activeAgencyDropdownIndex >= 0 ? activeAgencyDropdownIndex : 0].dispatchEvent(new MouseEvent('mousedown'));
+        } else {
+          const firstInput = document.querySelector('.row-qty:not(:disabled)');
+          if (firstInput) { firstInput.focus(); firstInput.select(); }
+        }
+      } else if (e.key === 'Escape') closeAgencyDropdown();
+    }
+
+    function normalizeRecord(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const m = String(raw.entryDate || raw.date || '').trim().match(/^(\d{4}-\d{2}-\d{2})/);
+      const entryDate = m ? m[1] : '';
+      const licenseNo = String(raw.licenseNo || raw.license || '').trim();
+      if (!entryDate || !licenseNo || isInvalidDateString(licenseNo)) return null;
+      const agObj = agenciesList.find(a => String(a.license).trim() === licenseNo);
+      const rawName = String(raw.agencyName || (agObj ? agObj.name : '') || '').trim();
+      const agencyName = isInvalidDateString(rawName) ? (agObj ? agObj.name : '') : rawName;
+      if (agencyName) registerAgency(licenseNo, agencyName);
+
+      const rec = { entryDate, licenseNo, agencyName, updatedBy: String(raw.updatedBy || '').trim(), updatedAt: String(raw.updatedAt || '').trim() };
+      NUMERIC_FIELDS.forEach(f => { rec[f] = parseNum(raw[f]); });
+      const calcQ = rec.emsEnvQty + rec.emsBoxQty + rec.regDomQty + rec.ecoQty + rec.rInterQty + rec.parcelQty + rec.emsWorldEnvQty + rec.emsWorldBoxQty + rec.lcDomQty + rec.lcInterQty;
+      const calcA = rec.emsEnvPrice + rec.emsBoxPrice + rec.regDomPrice + rec.ecoPrice + rec.rInterPrice + rec.parcelPrice + rec.emsWorldEnvPrice + rec.emsWorldBoxPrice + rec.lcDomPrice + rec.lcInterPrice;
+      rec.totalQty = rec.totalQty > 0 ? rec.totalQty : calcQ;
+      rec.totalAmount = rec.totalAmount > 0 ? rec.totalAmount : calcA;
+      return rec;
+    }
+
+    function getRecords() { try { return (JSON.parse(localStorage.getItem(STORAGE_KEY_RECORDS) || '[]') || []).map(normalizeRecord).filter(Boolean); } catch { return []; } }
+    function saveRecords(arr) { localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify((arr || []).map(normalizeRecord).filter(Boolean))); updateRecordCountBadge(); }
+    function updateRecordCountBadge() { document.getElementById('dbRecordCount').textContent = 'ข้อมูลในระบบ: ' + getRecords().length + ' รายการ'; }
+
+    function getOrCreateClientId() {
+      let id = localStorage.getItem(STORAGE_KEY_DEVICE_ID);
+      if (!id) { id = 'PC-' + Math.random().toString(36).substring(2, 6).toUpperCase(); localStorage.setItem(STORAGE_KEY_DEVICE_ID, id); }
+      return id;
+    }
+    function getSheetUrl() { return (localStorage.getItem(STORAGE_KEY_SHEET_URL) || '').trim(); }
+    function setSheetSyncStatus(text, ok = true) { const el = document.getElementById('sheetSyncStatus'); if (el) { el.textContent = text; el.style.color = ok ? '#047857' : '#b91c1c'; } }
+    function updateSheetStatusLabel() { setSheetSyncStatus(getSheetUrl() ? 'Google Sheet: พร้อมซิงค์' : 'Google Sheet: ยังไม่ได้ตั้งค่า URL', Boolean(getSheetUrl())); }
+
+    function openSheetSettingsModal() {
+      Swal.fire({
+        title: 'ตั้งค่า Google Apps Script Web App URL',
+        html: `<input type="url" id="swalSheetUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" value="${escapeHtml(getSheetUrl())}">`,
+        showCancelButton: true, confirmButtonText: 'บันทึก URL',
+        preConfirm: () => document.getElementById('swalSheetUrl').value.trim()
+      }).then(res => {
+        if (res.isConfirmed) { localStorage.setItem(STORAGE_KEY_SHEET_URL, res.value); updateSheetStatusLabel(); if (res.value) pullRecordsFromGoogleSheet(true); }
+      });
+    }
+
+    async function postToGas(payload) {
+      const url = getSheetUrl();
+      if (!url) throw new Error('ยังไม่ได้ตั้งค่า Google Apps Script URL');
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+      const data = await r.json();
+      if (data && data.status === 'error') throw new Error(data.message || 'ผิดพลาดจาก Google Sheet');
+      return data;
+    }
+
+    async function postRecordsInChunks(records, resolutionMode, labelPrefix) {
+      const chunkSize = 40;
+      for (let i = 0; i < records.length; i += chunkSize) {
+        const chunk = records.slice(i, i + chunkSize);
+        setUploadProgress(true, `${labelPrefix} (${i + chunk.length}/${records.length})`, ((i + chunk.length) / records.length) * 100);
+        await postToGas({ action: 'upsert', clientId: getOrCreateClientId(), resolutionMode, records: chunk });
+      }
+      setTimeout(() => setUploadProgress(false), 1200);
+    }
+
+    async function syncLocalToGoogleSheet() {
+      if (!getSheetUrl()) { openSheetSettingsModal(); return; }
+      const records = getRecords();
+      if (!records.length) { Swal.fire('ไม่มีข้อมูล', '', 'info'); return; }
+      try {
+        await postRecordsInChunks(records, 'overwrite', 'กำลังส่งขึ้น Sheet');
+        setSheetSyncStatus(`Google Sheet: ส่งแล้ว (${records.length} รายการ)`, true);
+        Swal.fire('สำเร็จ', 'ส่งข้อมูลขึ้น Google Sheet เรียบร้อยแล้ว', 'success');
+      } catch (err) { setUploadProgress(false); Swal.fire('ผิดพลาด', err.message, 'error'); }
+    }
+
+    async function pullRecordsFromGoogleSheet(silent = false) {
+      const url = getSheetUrl();
+      if (!url) { if (!silent) openSheetSettingsModal(); return; }
+      try {
+        setUploadProgress(true, 'กำลังดึงข้อมูลจาก Google Sheet...', 35);
+        const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}action=pull&_t=${Date.now()}`);
+        const res = await r.json();
+        if (res && res.status === 'error') throw new Error(res.message);
+        if (Array.isArray(res.agencies) && res.agencies.length) { agenciesList = []; res.agencies.forEach(ag => registerAgency(ag.license, ag.name)); filterAgencyDropdown(); }
+        const mergedMap = new Map();
+        getRecords().forEach(rec => mergedMap.set(`${rec.entryDate}__${rec.licenseNo}`, rec));
+        (Array.isArray(res.records) ? res.records : []).map(normalizeRecord).filter(Boolean).forEach(rec => mergedMap.set(`${rec.entryDate}__${rec.licenseNo}`, rec));
+        const merged = Array.from(mergedMap.values());
+        saveRecords(merged); populateMonthOptions();
+        setUploadProgress(true, 'ดึงข้อมูลเสร็จสิ้น', 100); setTimeout(() => setUploadProgress(false), 900);
+        setSheetSyncStatus(`Google Sheet: ซิงค์แล้ว (${merged.length} รายการ / ${agenciesList.length} หน่วยงาน)`, true);
+        if (!silent) Swal.fire('สำเร็จ', `ดึงข้อมูลสำเร็จ (${agenciesList.length} หน่วยงาน, ${merged.length} รายการ)`, 'success');
+      } catch (err) { setUploadProgress(false); if (!silent) Swal.fire('ผิดพลาด', err.message, 'error'); }
+    }
+
+    async function sendHeartbeat() {
+      const url = getSheetUrl(), badge = document.getElementById('presenceAlertBadge');
+      const entryDate = document.getElementById('entryDate').value, licenseNo = getSelectedLicenseNo();
+      if (!url || !entryDate || !licenseNo) { if (badge) badge.classList.add('d-none'); return; }
+      try {
+        const res = await postToGas({ action: 'heartbeat', clientId: getOrCreateClientId(), entryDate, licenseNo });
+        if (res && res.conflict && res.conflictClient) { badge.textContent = `กำลังใช้งานโดย ${res.conflictClient}`; badge.classList.remove('d-none'); }
+        else badge.classList.add('d-none');
+      } catch {}
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('clientDeviceBadge').textContent = 'เครื่อง: ' + getOrCreateClientId();
+      updateSheetStatusLabel();
+      try { agenciesList = JSON.parse(localStorage.getItem(STORAGE_KEY_AGENCIES) || '[]') || []; } catch { agenciesList = []; }
+      getRecords().forEach(r => registerAgency(r.licenseNo, r.agencyName));
+      initDefaultRows(); populateMonthOptions(); updateRecordCountBadge(); onEntryDateChanged();
+      if (getSheetUrl()) pullRecordsFromGoogleSheet(true);
+      setInterval(sendHeartbeat, 15000);
+    });
+
+    function onEntryDateChanged() {
+      const d = document.getElementById('entryDate').value;
+      document.querySelectorAll('.service-row input, .service-row select').forEach(el => el.disabled = !d);
+      document.getElementById('entryDateBanner').textContent = d ? `กำลังบันทึกข้อมูลวันที่ ${formatThaiDate(d)}` : 'กรุณาเลือก "วันที่บันทึก (ระบุวัน)" ก่อนกรอกข้อมูล';
+      sendHeartbeat();
+    }
+
+    function formatThaiDate(iso) {
+      const p = String(iso || '').split('-'); if (p.length !== 3) return iso;
+      const m = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][parseInt(p[1], 10) - 1] || p[1];
+      return `${parseInt(p[2], 10)} ${m} ${parseInt(p[0], 10) + 543}`;
+    }
+
+    function initDefaultRows() { ['ems', 'reg', 'parcel', 'world', 'lca'].forEach(cat => { document.getElementById('container-' + cat).innerHTML = ''; addRow(cat); }); calculateTotals(); }
+
+    function addRow(cat, preset = null) {
+      const container = document.getElementById('container-' + cat);
+      const opts = SERVICE_OPTIONS[cat].map(o => `<option value="${escapeHtml(o.label)}" ${preset && preset.type === o.label ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+      const dis = document.getElementById('entryDate').value ? '' : 'disabled';
+      const div = document.createElement('div');
+      div.className = 'row g-2 align-items-end mb-2 service-row'; div.dataset.cat = cat;
+      div.innerHTML = `
+        <div class="col-md-4"><label class="form-label-lg">ประเภทบริการ</label><select class="form-select form-select-lg fw-bold row-type" ${dis}>${opts}</select></div>
+        <div class="col-md-3"><label class="form-label-lg">จำนวนชิ้น</label><input type="number" class="form-control big-input row-qty" min="0" step="1" value="${preset ? (Number(preset.qty) || '') : ''}" placeholder="0" oninput="calculateTotals()" onkeydown="handleGridKeydown(event, this)" ${dis}></div>
+        <div class="col-md-4"><label class="form-label-lg">จำนวนเงิน (บาท)</label><input type="number" class="form-control big-input row-amount" min="0" step="0.01" value="${preset ? (Number(preset.amount) || '') : ''}" placeholder="0.00" oninput="calculateTotals()" onkeydown="handleGridKeydown(event, this)" ${dis}></div>
+        <div class="col-md-1 text-center pb-1"><i class="bi bi-x-circle-fill btn-del-row" onclick="removeRow(this)"></i></div>
+      `;
+      container.appendChild(div); calculateTotals();
+    }
+
+    function handleGridKeydown(e, el) {
+      if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); preSubmitData(); return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const inputs = Array.from(document.querySelectorAll('.row-qty:not(:disabled), .row-amount:not(:disabled)'));
+        const idx = inputs.indexOf(el);
+        if (idx >= 0 && idx < inputs.length - 1) { inputs[idx + 1].focus(); inputs[idx + 1].select(); }
+      }
+    }
+
+    function removeRow(btn) {
+      const row = btn.closest('.service-row'), cat = row.dataset.cat, c = document.getElementById('container-' + cat);
+      row.remove(); if (!c.querySelectorAll('.service-row').length) addRow(cat); calculateTotals();
+    }
+
+    function calculateTotals() {
+      let ems = 0, reg = 0, parcel = 0, world = 0, lca = 0, qty = 0, amt = 0;
+      document.querySelectorAll('.service-row').forEach(row => {
+        const q = parseFloat(row.querySelector('.row-qty').value) || 0, a = parseFloat(row.querySelector('.row-amount').value) || 0;
+        qty += q; amt += a;
+        const cat = row.dataset.cat;
+        if (cat === 'ems') ems += a; else if (cat === 'reg') reg += a; else if (cat === 'parcel') parcel += a; else if (cat === 'world') world += a; else if (cat === 'lca') lca += a;
+      });
+      document.getElementById('sumEmsDom').textContent = formatMoney(ems) + ' ฿';
+      document.getElementById('sumReg').textContent = formatMoney(reg) + ' ฿';
+      document.getElementById('sumParcel').textContent = formatMoney(parcel) + ' ฿';
+      document.getElementById('sumWorld').textContent = formatMoney(world) + ' ฿';
+      document.getElementById('sumLca').textContent = formatMoney(lca) + ' ฿';
+      document.getElementById('grandQty').textContent = qty.toLocaleString('th-TH') + ' ชิ้น';
+      document.getElementById('grandTotal').textContent = formatMoney(amt) + ' ฿';
+    }
+
+    function confirmClearGrid() { Swal.fire({ title: 'ยืนยันล้างฟอร์ม?', icon: 'question', showCancelButton: true, confirmButtonText: 'ล้างฟอร์ม' }).then(r => { if (r.isConfirmed) initDefaultRows(); }); }
+
+    function collectFormRecord() {
+      const licenseNo = getSelectedLicenseNo();
+      const found = resolveAgencyFromInput(document.getElementById('licenseNo').value);
+      const rec = {
+        entryDate: document.getElementById('entryDate').value, licenseNo,
+        agencyName: (found ? found.name : document.getElementById('agencyName').value) || '',
+        emsEnvQty: 0, emsEnvPrice: 0, emsBoxQty: 0, emsBoxPrice: 0, regDomQty: 0, regDomPrice: 0, ecoQty: 0, ecoPrice: 0,
+        rInterQty: 0, rInterPrice: 0, parcelQty: 0, parcelPrice: 0, emsWorldEnvQty: 0, emsWorldEnvPrice: 0,
+        emsWorldBoxQty: 0, emsWorldBoxPrice: 0, lcDomQty: 0, lcDomPrice: 0, lcInterQty: 0, lcInterPrice: 0,
+        totalQty: 0, totalAmount: 0, updatedBy: getOrCreateClientId(), updatedAt: new Date().toISOString()
+      };
+      document.querySelectorAll('.service-row').forEach(row => {
+        const opt = SERVICE_OPTIONS[row.dataset.cat].find(o => o.label === row.querySelector('.row-type').value);
+        const q = parseFloat(row.querySelector('.row-qty').value) || 0, a = parseFloat(row.querySelector('.row-amount').value) || 0;
+        if (opt) { rec[opt.qtyField] += q; rec[opt.priceField] += a; }
+        rec.totalQty += q; rec.totalAmount += a;
+      });
+      return rec;
+    }
+
+    function upsertLocalRecord(rec, mode = 'overwrite') {
+      const records = getRecords();
+      const idx = records.findIndex(r => r.entryDate === rec.entryDate && r.licenseNo === rec.licenseNo);
+      if (idx >= 0) {
+        if (mode === 'accumulate') {
+          NUMERIC_FIELDS.forEach(f => { records[idx][f] = parseNum(records[idx][f]) + parseNum(rec[f]); });
+          records[idx].agencyName = rec.agencyName || records[idx].agencyName;
+          records[idx].updatedBy = rec.updatedBy; records[idx].updatedAt = rec.updatedAt;
+        } else records[idx] = rec;
+      } else records.push(rec);
+      saveRecords(records);
+    }
+
+    async function askConflictResolution(conflicts) {
+      const res = await Swal.fire({
+        title: `พบข้อมูลซ้ำ ${conflicts.length} รายการ`,
+        text: 'ต้องการเขียนทับของเดิม หรือบวกยอดเพิ่มจากของเดิม?',
+        icon: 'warning', showDenyButton: true, showCancelButton: true,
+        confirmButtonText: 'เขียนทับ', denyButtonText: 'บวกจากเดิม', cancelButtonText: 'ยกเลิก'
+      });
+      return res.isConfirmed ? 'overwrite' : (res.isDenied ? 'accumulate' : null);
+    }
+
+    async function preSubmitData() {
+      const rec = collectFormRecord();
+      if (!rec.entryDate) { Swal.fire('กรุณาเลือกวันที่', '', 'warning'); return; }
+      if (!rec.licenseNo) { Swal.fire('กรุณาเลือกหน่วยงาน', '', 'warning'); return; }
+      if (getSheetUrl()) { try { await pullRecordsFromGoogleSheet(true); } catch {} }
+      const existing = getRecords().find(r => r.entryDate === rec.entryDate && r.licenseNo === rec.licenseNo);
+      let mode = 'overwrite';
+      if (existing) { const chosen = await askConflictResolution([existing]); if (!chosen) return; mode = chosen; }
+      upsertLocalRecord(rec, mode); populateMonthOptions();
+      if (getSheetUrl()) {
+        try {
+          setUploadProgress(true, 'กำลังบันทึกขึ้น Google Sheet...', 60);
+          await postToGas({ action: 'upsert', clientId: getOrCreateClientId(), resolutionMode: mode, records: [rec] });
+          setUploadProgress(true, 'บันทึกสำเร็จ', 100); setTimeout(() => setUploadProgress(false), 900);
+        } catch (err) { setUploadProgress(false); Swal.fire('ค้างซิงค์ Sheet', err.message, 'warning'); }
+      }
+      await Swal.fire('บันทึกสำเร็จ', `${rec.licenseNo} (${formatMoney(rec.totalAmount)} บาท)`, 'success');
+      initDefaultRows(); clearAgencySearch(true);
+    }
+
+    function loadDataForEdit() {
+      const d = document.getElementById('entryDate').value, lic = getSelectedLicenseNo();
+      const found = getRecords().find(r => r.entryDate === d && r.licenseNo === lic);
+      if (!found) { Swal.fire('ไม่พบข้อมูล', '', 'info'); return; }
+      ['ems', 'reg', 'parcel', 'world', 'lca'].forEach(cat => {
+        document.getElementById('container-' + cat).innerHTML = '';
+        SERVICE_OPTIONS[cat].forEach(opt => { if (found[opt.qtyField] > 0 || found[opt.priceField] > 0) addRow(cat, { type: opt.label, qty: found[opt.qtyField], amount: found[opt.priceField] }); });
+        if (!document.getElementById('container-' + cat).querySelectorAll('.service-row').length) addRow(cat);
+      });
+      calculateTotals();
+    }
+
+    function handleImportButtonClick() {
+      if (!document.getElementById('entryDate').value) { Swal.fire('กรุณาเลือกวันที่ก่อน', '', 'warning'); return; }
+      document.getElementById('excelFileInput').click();
+    }
+
+    function pickField(row, keys) {
+      const normMap = new Map();
+      Object.keys(row || {}).forEach(k => normMap.set(String(k).trim().toLowerCase(), row[k]));
+      for (const k of keys) {
+        if (row[k] !== undefined && String(row[k]).trim() !== '') return String(row[k]).trim();
+        const lk = String(k).trim().toLowerCase();
+        if (normMap.has(lk) && String(normMap.get(lk)).trim() !== '') return String(normMap.get(lk)).trim();
+      }
+      return '';
+    }
+
+    function triggerExcelImportCheck(input) {
+      const file = input.files[0]; if (!file) return;
+      const targetDate = document.getElementById('entryDate').value;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          setUploadProgress(true, 'กำลังอ่านไฟล์ Excel...', 15);
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rawMatrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          let hdrIdx = rawMatrix.findIndex(r => r.some(c => /license|ใบอนุญาต|เลขที่ใบอนุญาต|เลขที่/i.test(String(c))));
+          let rows = [];
+          if (hdrIdx >= 0) {
+            const h1 = rawMatrix[hdrIdx] || [], h2 = rawMatrix[hdrIdx + 1] || [];
+            const hasSub = h2.some(c => /เงิน|ชิ้น|ซอง|กล่อง/i.test(String(c)));
+            const headers = h1.map((h, i) => { const t = String(h || '').trim(), s = hasSub ? String(h2[i] || '').trim() : ''; return (t && s) ? `${t}__${s}` : (t || s || `col_${i}`); });
+            rows = rawMatrix.slice(hasSub ? hdrIdx + 2 : hdrIdx + 1).map(r => { const o = {}; headers.forEach((h, i) => o[h] = r[i] ?? ''); return o; });
+          } else rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+          pendingExcelRows = rows; executeExcelImport(targetDate);
+        } catch (err) { setUploadProgress(false); Swal.fire('อ่านไฟล์ไม่สำเร็จ', err.message, 'error'); }
+        finally { input.value = ''; }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function executeExcelImport(targetDate) {
+      const grouped = new Map(), clientId = getOrCreateClientId();
+      pendingExcelRows.forEach(r => {
+        const keys = Object.keys(r || {});
+        const licKey = keys.find(k => /license|ใบอนุญาต|เลขที่ใบอนุญาต|เลขที่/i.test(String(k)));
+        let lic = (licKey ? String(r[licKey] || '') : pickField(r, ['licenseNo', 'เลขที่ใบอนุญาต', 'เลขที่'])).replace(/^'+/, '').trim();
+        if (!lic || isInvalidDateString(lic) || /^(รวม|ยอดรวม|สรุป|รวมทั้งสิ้น|ลำดับ)/i.test(lic)) return;
+        const nameRaw = pickField(r, ['agencyName', 'ชื่อหน่วยงาน', 'ชื่อผู้ฝากส่ง', 'หน่วยงาน']);
+        if (!grouped.has(lic)) grouped.set(lic, normalizeRecord({ entryDate: targetDate, licenseNo: lic, agencyName: nameRaw, updatedBy: clientId, updatedAt: new Date().toISOString() }));
+        const rec = grouped.get(lic);
+        keys.forEach(k => {
+          const lk = k.toLowerCase(), val = parseNum(r[k]); if (!val) return;
+          if (lk.includes('lc/ao ในปท') || lk.includes('lcdom')) { if (lk.includes('ชิ้น')) rec.lcDomQty += val; else rec.lcDomPrice += val; }
+          else if (lk.includes('ลงทะเบียน ในปท') || lk.includes('regdom')) { if (lk.includes('ชิ้น')) rec.regDomQty += val; else rec.regDomPrice += val; }
+          else if (lk.includes('lc/ao ตปท') || lk.includes('lcinter')) { if (lk.includes('ชิ้น')) rec.lcInterQty += val; else rec.lcInterPrice += val; }
+          else if (lk.includes('ลงทะเบียน ตปท') || lk.includes('rinter')) { if (lk.includes('ชิ้น')) rec.rInterQty += val; else rec.rInterPrice += val; }
+          else if (lk.includes('พัสดุ') || lk.includes('parcel')) { if (lk.includes('ชิ้น')) rec.parcelQty += val; else rec.parcelPrice += val; }
+          else if (lk.includes('ems world') || lk.includes('emsworld')) { if (lk.includes('กล่อง') || lk.includes('box')) { if (lk.includes('เงิน')) rec.emsWorldBoxPrice += val; else rec.emsWorldBoxQty += val; } else { if (lk.includes('เงิน')) rec.emsWorldEnvPrice += val; else rec.emsWorldEnvQty += val; } }
+          else if (lk.includes('ems ในประเทศ') || lk.includes('emsenv') || lk.includes('emsbox')) { if (lk.includes('กล่อง') || lk.includes('box')) { if (lk.includes('เงิน')) rec.emsBoxPrice += val; else rec.emsBoxQty += val; } else { if (lk.includes('เงิน')) rec.emsEnvPrice += val; else rec.emsEnvQty += val; } }
+          else if (lk.includes('eco')) { if (lk.includes('ชิ้น')) rec.ecoQty += val; else rec.ecoPrice += val; }
+        });
+        NUMERIC_FIELDS.slice(0, -2).forEach(f => { const v = pickField(r, [f]); if (v !== '') rec[f] += parseNum(v); });
+        const calcQ = rec.emsEnvQty + rec.emsBoxQty + rec.regDomQty + rec.ecoQty + rec.rInterQty + rec.parcelQty + rec.emsWorldEnvQty + rec.emsWorldBoxQty + rec.lcDomQty + rec.lcInterQty;
+        const calcA = rec.emsEnvPrice + rec.emsBoxPrice + rec.regDomPrice + rec.ecoPrice + rec.rInterPrice + rec.parcelPrice + rec.emsWorldEnvPrice + rec.emsWorldBoxPrice + rec.lcDomPrice + rec.lcInterPrice;
+        rec.totalQty = calcQ || parseNum(pickField(r, ['totalQty', 'รวมชิ้น', 'จำนวนชิ้น', 'ชิ้น']));
+        rec.totalAmount = calcA || parseNum(pickField(r, ['totalAmount', 'รวมเงิน', 'จำนวนเงิน', 'เงิน']));
+      });
+      const imported = Array.from(grouped.values()).map(normalizeRecord).filter(Boolean);
+      if (!imported.length) { setUploadProgress(false); Swal.fire('ไม่พบข้อมูลที่ถูกต้อง', 'กรุณาตรวจสอบคอลัมน์เลขที่ใบอนุญาตในไฟล์ Excel', 'warning'); return; }
+      imported.forEach(rec => upsertLocalRecord(rec, 'overwrite'));
+      filterAgencyDropdown(); populateMonthOptions();
+      if (getSheetUrl()) { try { await postRecordsInChunks(imported, 'overwrite', 'กำลังอัปโหลด Excel'); } catch { setUploadProgress(false); } }
+      else { setUploadProgress(true, 'Import เสร็จสิ้น', 100); setTimeout(() => setUploadProgress(false), 900); }
+      Swal.fire('Import สำเร็จ', `นำเข้า ${imported.length} หน่วยงาน`, 'success');
+    }
+
+    function toggleReportInput() { document.getElementById('entryMonthSelect').style.display = document.getElementById('reportType').value === 'daily' ? 'none' : 'block'; populateMonthOptions(); }
+    function formatThaiYearMonth(ym) {
+      const p = String(ym || '').split('-');
+      if (p.length !== 2) return ym;
+      const yearAD = parseInt(p[0], 10);
+      const monthIdx = parseInt(p[1], 10) - 1;
+      const names = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+      if (isNaN(yearAD) || isNaN(monthIdx) || !names[monthIdx]) return ym;
+      return `${names[monthIdx]} ${yearAD + 543}`;
+    }
+    function getThaiMonthFull(ym) { const p = String(ym || '').split('-'); const m = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'][parseInt(p[1], 10) - 1] || p[1]; return { monthName: m, yearBE: parseInt(p[0], 10) + 543 }; }
+    function getNextMonthShortTH(ym) { const p = String(ym || '').split('-'); const d = new Date(parseInt(p[0], 10), parseInt(p[1], 10), 1); return `${['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][d.getMonth()]} ${d.getFullYear() + 543}`; }
+
+    function populateMonthOptions() {
+      const sel = document.getElementById('entryMonthSelect'), months = new Set();
+      getRecords().forEach(r => { if (r.entryDate) months.add(r.entryDate.substring(0, 7)); });
+      const now = new Date();
+      for (let i = -12; i <= 2; i++) { const d = new Date(now.getFullYear(), now.getMonth() + i, 1); months.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }
+      const sorted = Array.from(months).sort().reverse(), prev = sel.value;
+      sel.innerHTML = sorted.map(ym => `<option value="${ym}">${escapeHtml(formatThaiYearMonth(ym))}</option>`).join('');
+      if (prev && sorted.includes(prev)) sel.value = prev;
+    }
+
+    function fetchReport() {
+      const type = document.getElementById('reportType').value, records = getRecords();
+      currentReportType = type;
+      if (type === 'daily') {
+        const d = document.getElementById('entryDate').value;
+        if (!d) { Swal.fire('กรุณาเลือกวันที่', '', 'warning'); return; }
+        currentReportDateOrMonth = d; currentReportData = records.filter(r => r.entryDate === d);
+        document.getElementById('reportTitle').textContent = 'รายงานประจำวัน — ' + formatThaiDate(d);
+        document.getElementById('reportContent').innerHTML = buildStandardTableHtml(currentReportData, false);
+      } else {
+        const ym = document.getElementById('entryMonthSelect').value;
+        currentReportDateOrMonth = ym; currentReportData = records.filter(r => r.entryDate.startsWith(ym));
+        document.getElementById('reportTitle').textContent = `${type.toUpperCase()} — ${formatThaiYearMonth(ym)}`;
+        if (type === 'form1') document.getElementById('reportContent').innerHTML = buildForm1Html(currentReportData, ym);
+        else if (type === 'major') document.getElementById('reportContent').innerHTML = buildMajorCustomersHtml(currentReportData, ym);
+        else if (type === 'p251') document.getElementById('reportContent').innerHTML = buildP251Html(currentReportData, ym);
+        else document.getElementById('reportContent').innerHTML = buildStandardTableHtml(currentReportData, true);
+      }
+      document.getElementById('reportSection').style.display = 'block';
+    }
+
+    function buildStandardTableHtml(list, groupByAgency) {
+      let rows = [];
+      if (groupByAgency) {
+        const map = new Map();
+        list.forEach(r => {
+          if (!map.has(r.licenseNo)) map.set(r.licenseNo, { licenseNo: r.licenseNo, lcDomAmt:0, lcDomQty:0, regDomAmt:0, regDomQty:0, lcInterAmt:0, lcInterQty:0, rInterAmt:0, rInterQty:0, parcelAmt:0, parcelQty:0, emsEnvAmt:0, emsEnvQty:0, emsBoxAmt:0, emsBoxQty:0, worldEnvAmt:0, worldEnvQty:0, worldBoxAmt:0, worldBoxQty:0, ecoAmt:0, ecoQty:0, totalQty:0, totalAmount:0 });
+          const a = map.get(r.licenseNo);
+          a.lcDomAmt += r.lcDomPrice||0; a.lcDomQty += r.lcDomQty||0; a.regDomAmt += r.regDomPrice||0; a.regDomQty += r.regDomQty||0;
+          a.lcInterAmt += r.lcInterPrice||0; a.lcInterQty += r.lcInterQty||0; a.rInterAmt += r.rInterPrice||0; a.rInterQty += r.rInterQty||0;
+          a.parcelAmt += r.parcelPrice||0; a.parcelQty += r.parcelQty||0; a.emsEnvAmt += r.emsEnvPrice||0; a.emsEnvQty += r.emsEnvQty||0;
+          a.emsBoxAmt += r.emsBoxPrice||0; a.emsBoxQty += r.emsBoxQty||0; a.worldEnvAmt += r.emsWorldEnvPrice||0; a.worldEnvQty += r.emsWorldEnvQty||0;
+          a.worldBoxAmt += r.emsWorldBoxPrice||0; a.worldBoxQty += r.emsWorldBoxQty||0; a.ecoAmt += r.ecoPrice||0; a.ecoQty += r.ecoQty||0;
+          a.totalQty += r.totalQty||0; a.totalAmount += r.totalAmount||0;
+        });
+        rows = Array.from(map.values()).sort((a,b) => (parseFloat(a.licenseNo.split('/')[0])||99999)-(parseFloat(b.licenseNo.split('/')[0])||99999));
+      } else {
+        rows = list.map(r => ({ licenseNo:r.licenseNo, lcDomAmt:r.lcDomPrice||0, lcDomQty:r.lcDomQty||0, regDomAmt:r.regDomPrice||0, regDomQty:r.regDomQty||0, lcInterAmt:r.lcInterPrice||0, lcInterQty:r.lcInterQty||0, rInterAmt:r.rInterPrice||0, rInterQty:r.rInterQty||0, parcelAmt:r.parcelPrice||0, parcelQty:r.parcelQty||0, emsEnvAmt:r.emsEnvPrice||0, emsEnvQty:r.emsEnvQty||0, emsBoxAmt:r.emsBoxPrice||0, emsBoxQty:r.emsBoxQty||0, worldEnvAmt:r.emsWorldEnvPrice||0, worldEnvQty:r.emsWorldEnvQty||0, worldBoxAmt:r.emsWorldBoxPrice||0, worldBoxQty:r.emsWorldBoxQty||0, ecoAmt:r.ecoPrice||0, ecoQty:r.ecoQty||0, totalQty:r.totalQty||0, totalAmount:r.totalAmount||0 }));
+      }
+      const f = (v, m) => v ? (m ? formatMoney(v) : Number(v).toLocaleString('th-TH')) : '';
+      const trs = rows.map(r => `<tr><td class="fw-bold">${escapeHtml(r.licenseNo)}</td><td class="text-end">${f(r.lcDomAmt,true)}</td><td>${f(r.lcDomQty)}</td><td class="text-end">${f(r.regDomAmt,true)}</td><td>${f(r.regDomQty)}</td><td class="text-end">${f(r.lcInterAmt,true)}</td><td>${f(r.lcInterQty)}</td><td class="text-end">${f(r.rInterAmt,true)}</td><td>${f(r.rInterQty)}</td><td class="text-end">${f(r.parcelAmt,true)}</td><td>${f(r.parcelQty)}</td><td class="text-end">${f(r.emsEnvAmt,true)}</td><td>${f(r.emsEnvQty)}</td><td class="text-end">${f(r.emsBoxAmt,true)}</td><td>${f(r.emsBoxQty)}</td><td class="text-end">${f(r.worldEnvAmt,true)}</td><td>${f(r.worldEnvQty)}</td><td class="text-end">${f(r.worldBoxAmt,true)}</td><td>${f(r.worldBoxQty)}</td><td class="text-end">${f(r.ecoAmt,true)}</td><td>${f(r.ecoQty)}</td><td class="fw-bold">${Number(r.totalQty||0).toLocaleString('th-TH')}</td><td class="text-end fw-bold text-success">${formatMoney(r.totalAmount)}</td></tr>`).join('');
+      return `<div class="table-responsive"><table class="table table-bordered table-striped report-table report-table-split"><thead><tr><th rowspan="2">เลขที่ใบอนุญาต</th><th colspan="2">LC/AO ในปท.</th><th colspan="2">ลงทะเบียน ในปท.</th><th colspan="2">LC/AO ตปท.</th><th colspan="2">ลงทะเบียน ตปท.</th><th colspan="2">พัสดุในปท.</th><th colspan="4">EMS ในประเทศ</th><th colspan="4">EMS World</th><th colspan="2">eCo-Post</th><th rowspan="2">รวมชิ้น</th><th rowspan="2">รวมเงิน</th></tr><tr><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ชิ้น</th><th>เงิน</th><th>ซอง</th><th>เงิน</th><th>กล่อง</th><th>เงิน</th><th>ซอง</th><th>เงิน</th><th>กล่อง</th><th>เงิน</th><th>ชิ้น</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+
+    function buildForm1Html(list, ym) {
+      const { monthName, yearBE } = getThaiMonthFull(ym);
+      const sum = { emsEnvQty:0, emsEnvPrice:0, emsBoxQty:0, emsBoxPrice:0, regDomQty:0, regDomPrice:0, ecoQty:0, ecoPrice:0, rInterQty:0, rInterPrice:0, parcelQty:0, parcelPrice:0, emsWorldEnvQty:0, emsWorldEnvPrice:0, emsWorldBoxQty:0, emsWorldBoxPrice:0, lcDomQty:0, lcDomPrice:0, lcInterQty:0, lcInterPrice:0, totalQty:0, totalAmount:0 };
+      list.forEach(r => Object.keys(sum).forEach(k => sum[k] += Number(r[k]||0)));
+      const fq = q => q ? Number(q).toLocaleString('th-TH') : '-', fa = a => a ? formatMoney(a) : '-';
+      const rows = [
+        [1,'41010101','รายได้ค่าจำหน่ายตราไปรษณียากร','-','-'],
+        [2,'41010401','รายได้ไปรษณียภัณฑ์ในประเทศ - ธรรมดา รวม EXPRESS',fq(sum.emsEnvQty+sum.emsBoxQty),fa(sum.emsEnvPrice+sum.emsBoxPrice)],
+        [3,'41010411','รายได้ไปรษณียภัณฑ์ในประเทศ - รับรอง รวม EXPRESS,AR','-','-'],
+        [4,'40110421','รายได้ไปรษณียภัณฑ์ในประเทศ - ลงทะเบียน รวม EXPRESS, AR',fq(sum.regDomQty+sum.ecoQty),fa(sum.regDomPrice+sum.ecoPrice)],
+        [5,'41010431','รายได้ไปรษณียภัณฑ์ในประเทศ - รับประกัน','-','-'],
+        [6,'41010501','รายได้ไปรษณียภัณฑ์ระหว่างประเทศ - ธรรมดา',fq(sum.lcInterQty+sum.emsWorldEnvQty+sum.emsWorldBoxQty),fa(sum.lcInterPrice+sum.emsWorldEnvPrice+sum.emsWorldBoxPrice)],
+        [7,'41010511','รายได้ไปรษณียภัณฑ์ระหว่างประเทศ - ลงทะเบียน',fq(sum.rInterQty),fa(sum.rInterPrice)],
+        [8,'41010521','รายได้ไปรษณียภัณฑ์ระหว่างประเทศ - รับประกัน','-','-'],
+        [9,'41010601','รายได้บริการพัสดุไปรษณีย์ในประเทศ - ธรรมดา',fq(sum.parcelQty),fa(sum.parcelPrice)],
+        [10,'41010611','รายได้บริการพัสดุไปรษณีย์ในประเทศ - รับประกัน','-','-'],
+        [11,'41010701','รายได้บริการพัสดุไปรษณีย์ระหว่างประเทศ - ธรรมดา','-','-'],
+        [12,'41010711','รายได้บริการพัสดุไปรษณีย์ระหว่างประเทศ - รับประกัน','-','-'],
+        [13,'41010801','รายได้บริการไปรษณีย์ส่วนพิเศษในประเทศ','-','-'],
+        [14,'41010901','รายได้บริการไปรษณีย์ส่วนพิเศษระหว่างประเทศ','-','-'],
+        [15,'41012101','รายได้ค่าตอบรับ - ในประเทศ ( คาล คู่ความ )','-','-'],
+        [16,'42010101','รายได้ค่าจำหน่ายสินค้าไปรษณีย์','-','-'],
+        [17,'42010103','รายได้บริการส่งของใหญ่ทางไปรษณีย์ ( LOGIS POST ) (ไม่มีภาษี )','-','-'],
+        [18,'42010104','รายได้บริการส่งของใหญ่ทางไปรษณีย์ ( LOGIS POST ) (มีภาษี/รับประกัน )','-','-'],
+        [19,'43010301','รายได้พัสดุไปรษณีย์เก็บเงิน','-','-'],
+        [20,'45010101','รายได้ค่าธรรมเนียมนอกที่ทำการ','-','-'],
+        [21,'21991601','ภาษีขาย','-','-'],
+        [22,'21991801','ภาษีขายไม่ถึงกำหนด (มีภาษี/มีประกัน)','-','-']
+      ].map(i => `<tr><td class="text-center">${i[0]}</td><td class="text-center">${i[1]}</td><td>${i[2]}</td><td class="text-end">${i[3]}</td><td class="text-end">${i[4]}</td><td></td></tr>`).join('');
+      return `<div class="form1-paper border"><div class="form1-title">ปณฝ.กระทรวงสาธารณสุข 11004 &nbsp;&nbsp;&nbsp; (ฟอร์ม 1)</div><div class="form1-sub">รายละเอียดรายได้จากการให้บริการเงินเชื่อ</div><div class="form1-meta"><div>ประจำเดือน <span style="color:#dc2626;">${escapeHtml(monthName)}</span> ${escapeHtml(yearBE)}</div><div>หน่วย : บาท</div></div><table class="form1-table"><thead><tr><th>ลำดับที่</th><th>รหัสบัญชี</th><th>ชื่อบัญชี</th><th>จำนวนชิ้นงาน</th><th>จำนวนเงินสุทธิหลังหักส่วนลด</th><th>หมายเหตุ</th></tr></thead><tbody>${rows}<tr class="fw-bold"><td colspan="3" class="text-end">รวมรายได้สุทธิหลังหักส่วนลด ( 1 )</td><td class="text-end">${Number(sum.totalQty||0).toLocaleString('th-TH')}</td><td class="text-end">${formatMoney(sum.totalAmount)}</td><td></td></tr><tr class="fw-bold"><td colspan="4" class="text-end">จำนวนเงินรวมทั้งสิ้น ( 1+2 )</td><td class="text-end">${formatMoney(sum.totalAmount)}</td><td></td></tr></tbody></table><div class="form1-sign-grid"><div class="form1-sign-box">ผู้ทำงบ .................................<br>ลงชื่อ......................................<br>หัวหน้าที่ทำการหรือผู้ได้รับมอบหมาย</div><div class="form1-sign-box">ตรวจสอบแล้วถูกต้องตามสำเนา ป.250<br>ลงชื่อ......................................<br>ศปน.(นข.) หรือผู้ได้รับมอบหมาย</div></div></div>`;
+    }
+
+    */function buildMajorCustomersHtml(list, ym) {
+      const map = new Map();
+      list.forEach(r => { if (!map.has(r.licenseNo)) map.set(r.licenseNo, { licenseNo:r.licenseNo, agencyName:r.agencyName, totalQty:0, totalAmount:0 }); map.get(r.licenseNo).totalQty += r.totalQty; map.get(r.licenseNo).totalAmount += r.totalAmount; });
+      const rows = Array.from(map.values()).sort((a,b) => b.totalAmount-a.totalAmount).map((r,i) => `<tr><td class="text-center">${i+1}</td><td class="text-center fw-bold">${escapeHtml(r.licenseNo)}</td><td>${escapeHtml(r.agencyName)}</td><td class="text-end">${r.totalQty.toLocaleString('th-TH')}</td><td class="text-end">${formatMoney(r.totalAmount)}</td></tr>`).join('');
+      return `<div class="major-paper border"><div class="text-center fw-bold fs-5 mb-2">ลูกค้ารายใหญ่ — ${escapeHtml(formatThaiYearMonth(ym))}</div><table class="major-table"><thead><tr><th>ลำดับ</th><th>เลขที่ใบอนุญาต</th><th>ชื่อหน่วยงาน</th><th>จำนวนชิ้น</th><th>ยอดรวม</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    function buildP251Html(list, ym) {
+      const { monthName, yearBE } = getThaiMonthFull(ym), invM = getNextMonthShortTH(ym), map = new Map();
+      agenciesList.forEach(a => map.set(a.license, { licenseNo:a.license, agencyName:a.name, totalAmount:0 }));
+      list.forEach(r => { if (!map.has(r.licenseNo)) map.set(r.licenseNo, { licenseNo:r.licenseNo, agencyName:r.agencyName, totalAmount:0 }); map.get(r.licenseNo).totalAmount += r.totalAmount; });
+      const rows = Array.from(map.values()).sort((a,b) => (parseFloat(a.licenseNo.split('/')[0])||99999)-(parseFloat(b.licenseNo.split('/')[0])||99999));
+      const trs = rows.map((r,i) => `<tr><td class="p251-center fw-bold">${i+1}</td><td>${escapeHtml(r.agencyName)}</td><td class="p251-center">${escapeHtml(r.licenseNo)}</td><td class="p251-center">${escapeHtml(invM)}</td><td></td><td class="p251-amt">${r.totalAmount>0?formatMoney(r.totalAmount):''}</td><td></td><td></td><td></td><td></td><td></td></tr>`).join('');
+      return `<div class="p251-paper border"><table class="p251-header-table"><tr><td style="text-align:center;font-weight:700;">บัญชีควบคุมการรับชำระค่าบริการเป็นเงินเชื่อ — ประจำเดือน ${escapeHtml(monthName)} ${escapeHtml(yearBE)}</td><td style="text-align:right;font-weight:700;">ป.251</td></tr></table><table class="p251-table"><thead><tr><th>ลำดับ</th><th>ชื่อผู้ฝากส่ง</th><th>เลขที่ใบอนุญาต</th><th>วันที่ส่งใบแจ้งหนี้</th><th>ป.250</th><th>จำนวนเงิน</th><th>ครั้งที่ 1</th><th>ครั้งที่ 2</th><th>ครบกำหนด</th><th>วันชำระ</th><th>หมายเหตุ</th></tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+
+    function printReport() {
+      const t = document.getElementById('reportType').value;
+      document.getElementById('dynamicPrintStyle').textContent = (t === 'form1' || t === 'major') ? '@media print { @page { size: A4 portrait; margin: 4mm; } }' : '@media print { @page { size: A4 landscape; margin: 3mm; } }';
+      window.print();
+    }
+
+    function exportReportToExcel() {
+      if (!currentReportData.length) return;
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(currentReportData), 'Report');
+      XLSX.writeFile(wb, `CreditMail_${currentReportType}_${currentReportDateOrMonth}.xlsx`);
+    }
+
+    function openAnalyticsDashboard() {
+      document.getElementById('analyticsSection').style.display = 'block';
+      const years = new Set([new Date().toISOString().substring(0, 4)]); getRecords().forEach(r => years.add(r.entryDate.substring(0, 4)));
+      document.getElementById('chartYearSelect').innerHTML = Array.from(years).sort().reverse().map(y => `<option value="${y}">${Number(y) + 543}</option>`).join('');
+      renderAnalyticsCharts();
+    }
+
+    function renderAnalyticsCharts() {
+      const records = getRecords(), labels = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'], y = document.getElementById('chartYearSelect').value;
+      const rev = labels.map((_, i) => records.filter(r => r.entryDate.startsWith(`${y}-${String(i+1).padStart(2,'0')}`)).reduce((s, r) => s + r.totalAmount, 0));
+      const qty = labels.map((_, i) => records.filter(r => r.entryDate.startsWith(`${y}-${String(i+1).padStart(2,'0')}`)).reduce((s, r) => s + r.totalQty, 0));
+      document.getElementById('kpiTotalRev').textContent = formatMoney(rev.reduce((a,b)=>a+b,0)) + ' ฿';
+      document.getElementById('kpiTotalQty').textContent = qty.reduce((a,b)=>a+b,0).toLocaleString('th-TH') + ' ชิ้น';
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(document.getElementById('trendChartCanvas'), { type:'bar', data:{ labels, datasets:[{ label:'รายได้', data:rev, backgroundColor:'#7c3aed' }] }, options:{ responsive:true, maintainAspectRatio:false } });
+    }
+
+    function manageAgenciesModal() { Swal.fire('รายชื่อหน่วยงาน', `มีในระบบ ${agenciesList.length} หน่วยงาน`, 'info'); }
+    function processAgencyImport(input) {
+      const file = input.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type:'array' });
+        XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' }).forEach(r => registerAgency(pickField(r,['licenseNo','เลขที่ใบอนุญาต','เลขที่']), pickField(r,['agencyName','ชื่อหน่วยงาน','หน่วยงาน'])));
+        filterAgencyDropdown(); Swal.fire('สำเร็จ', `อัปเดตรายชื่อเป็น ${agenciesList.length} หน่วยงาน`, 'success');
+      };
+      reader.readAsArrayBuffer(file);
+    }
+    function exportBackupJSON() {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ records:getRecords(), agencies:agenciesList }, null, 2)], { type:'application/json' }));
+      a.download = 'backup.json'; a.click();
+    }
+    function restoreBackupJSON(input) {
+      const file = input.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => { const d = JSON.parse(e.target.result); if (d.records) saveRecords(d.records); if (d.agencies) { agenciesList = d.agencies; filterAgencyDropdown(); } populateMonthOptions(); Swal.fire('กู้คืนสำเร็จ', '', 'success'); };
+      reader.readAsText(file);
+    }
+    function clearAllLocalData() { localStorage.removeItem(STORAGE_KEY_RECORDS); updateRecordCountBadge(); initDefaultRows(); populateMonthOptions(); }
+  </script>
+</body>
+</html>/*
+const MAJOR_CUSTOMER_ORDER = ['48', '66', '38', '45', '23', '64'];
+
+    function buildMajorCustomersHtml(list, ym) {
+      const map = new Map();
+
+      list.forEach(r => {
+        const prefix = extractLicensePrefix(r.licenseNo);
+        if (!prefix) return;
+
+        if (!map.has(prefix)) {
+          map.set(prefix, {
+            prefix,
+            lcQty: 0, lcAmt: 0,
+            regQty: 0, regAmt: 0,
+            parcelQty: 0, parcelAmt: 0,
+            eDomQty: 0, eDomAmt: 0,
+            eInterQty: 0, eInterAmt: 0,
+            totalAmt: 0
+          });
+        }
+
+        const g = map.get(prefix);
+        const lcQ = (Number(r.lcDomQty) || 0) + (Number(r.lcInterQty) || 0);
+        const lcA = (Number(r.lcDomPrice) || 0) + (Number(r.lcInterPrice) || 0);
+        const regQ = (Number(r.regDomQty) || 0) + (Number(r.ecoQty) || 0) + (Number(r.rInterQty) || 0);
+        const regA = (Number(r.regDomPrice) || 0) + (Number(r.ecoPrice) || 0) + (Number(r.rInterPrice) || 0);
+        const parQ = Number(r.parcelQty) || 0;
+        const parA = Number(r.parcelPrice) || 0;
+        const eDomQ = (Number(r.emsEnvQty) || 0) + (Number(r.emsBoxQty) || 0);
+        const eDomA = (Number(r.emsEnvPrice) || 0) + (Number(r.emsBoxPrice) || 0);
+        const eInterQ = (Number(r.emsWorldEnvQty) || 0) + (Number(r.emsWorldBoxQty) || 0);
+        const eInterA = (Number(r.emsWorldEnvPrice) || 0) + (Number(r.emsWorldBoxPrice) || 0);
+
+        g.lcQty += lcQ; g.lcAmt += lcA;
+        g.regQty += regQ; g.regAmt += regA;
+        g.parcelQty += parQ; g.parcelAmt += parA;
+        g.eDomQty += eDomQ; g.eDomAmt += eDomA;
+        g.eInterQty += eInterQ; g.eInterAmt += eInterA;
+        g.totalAmt += (lcA + regA + parA + eDomA + eInterA) || (Number(r.totalAmount) || 0);
+      });
+
+      const orderIndex = new Map(MAJOR_CUSTOMER_ORDER.map((code, idx) => [String(code).trim(), idx]));
+      const sorted = Array.from(map.values()).sort((a, b) => {
+        const ia = orderIndex.has(a.prefix) ? orderIndex.get(a.prefix) : Number.MAX_SAFE_INTEGER;
+        const ib = orderIndex.has(b.prefix) ? orderIndex.get(b.prefix) : Number.MAX_SAFE_INTEGER;
+        if (ia !== ib) return ia - ib;
+        return b.totalAmt - a.totalAmt;
+      });
+
+      const tot = {
+        lcQty: 0, lcAmt: 0, regQty: 0, regAmt: 0,
+        parcelQty: 0, parcelAmt: 0, eDomQty: 0, eDomAmt: 0,
+        eInterQty: 0, eInterAmt: 0, totalAmt: 0
+      };
+
+      const fq = v => v ? Number(v).toLocaleString('th-TH') : '';
+      const fa = v => v ? formatMoney(v) : '';
+
+      const rowsHtml = sorted.map(g => {
+        tot.lcQty += g.lcQty; tot.lcAmt += g.lcAmt;
+        tot.regQty += g.regQty; tot.regAmt += g.regAmt;
+        tot.parcelQty += g.parcelQty; tot.parcelAmt += g.parcelAmt;
+        tot.eDomQty += g.eDomQty; tot.eDomAmt += g.eDomAmt;
+        tot.eInterQty += g.eInterQty; tot.eInterAmt += g.eInterAmt;
+        tot.totalAmt += g.totalAmt;
+
+        return `
+          <tr>
+            <td class="text-center fw-bold">${escapeHtml(g.prefix)}</td>
+            <td class="text-end bg-qty">${fq(g.lcQty)}</td>
+            <td class="text-end bg-amt">${fa(g.lcAmt)}</td>
+            <td class="text-end bg-qty">${fq(g.regQty)}</td>
+            <td class="text-end bg-amt">${fa(g.regAmt)}</td>
+            <td class="text-end bg-qty">${fq(g.parcelQty)}</td>
+            <td class="text-end bg-amt">${fa(g.parcelAmt)}</td>
+            <td class="text-end bg-qty">${fq(g.eDomQty)}</td>
+            <td class="text-end bg-amt">${fa(g.eDomAmt)}</td>
+            <td class="text-end bg-qty">${fq(g.eInterQty)}</td>
+            <td class="text-end bg-amt">${fa(g.eInterAmt)}</td>
+            <td class="bg-sum">${formatMoney(g.totalAmt)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <div class="major-paper border">
+          <div class="major-title">รายงานลูกค้ารายใหญ่ (A4 แนวตั้ง)</div>
+          <div class="major-sub">ปณฝ.กระทรวงสาธารณสุข 11004 &nbsp;|&nbsp; ประจำเดือน ${escapeHtml(formatThaiYearMonth(ym))}</div>
+          <table class="major-table">
+            <colgroup>
+              <col style="width:7.5%;">
+              <col style="width:6.5%;"><col style="width:9.5%;">
+              <col style="width:6.5%;"><col style="width:9.5%;">
+              <col style="width:6.5%;"><col style="width:9.5%;">
+              <col style="width:6.5%;"><col style="width:9.5%;">
+              <col style="width:6.5%;"><col style="width:9.5%;">
+              <col style="width:12.5%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th>เลขที่อนุญาต</th>
+                <th>LC ชิ้น</th>
+                <th>LC บาท</th>
+                <th>R. ชิ้น</th>
+                <th>R.บาท</th>
+                <th>P. ชิ้น</th>
+                <th>P.บาท</th>
+                <th>E ใน ชิ้น</th>
+                <th>E ใน บาท</th>
+                <th>Eต่าง ชิ้น</th>
+                <th>Eต่าง บาท</th>
+                <th>รวม</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml || '<tr><td colspan="12" class="text-center py-3">ไม่พบข้อมูลในเดือนที่เลือก</td></tr>'}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td class="text-center">รวม</td>
+                <td class="text-end">${tot.lcQty.toLocaleString('th-TH')}</td>
+                <td class="text-end">${formatMoney(tot.lcAmt)}</td>
+                <td class="text-end">${tot.regQty.toLocaleString('th-TH')}</td>
+                <td class="text-end">${formatMoney(tot.regAmt)}</td>
+                <td class="text-end">${tot.parcelQty.toLocaleString('th-TH')}</td>
+                <td class="text-end">${formatMoney(tot.parcelAmt)}</td>
+                <td class="text-end">${tot.eDomQty.toLocaleString('th-TH')}</td>
+                <td class="text-end">${formatMoney(tot.eDomAmt)}</td>
+                <td class="text-end">${tot.eInterQty.toLocaleString('th-TH')}</td>
+                <td class="text-end">${formatMoney(tot.eInterAmt)}</td>
+                <td class="text-end">${formatMoney(tot.totalAmt)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+    }ฆ
