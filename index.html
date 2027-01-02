@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>ระบบบันทึกรายได้เงินเชื่อ (Offline + Google Sheet Sync)</title>
+  <link rel="icon" href="data:,">
+  <!-- Hybrid Fallback: ลอง ./vendor/ ก่อน แล้วค่อยตกไป CDN -->
+  <link id="css-bootstrap" rel="stylesheet" href="./vendor/bootstrap.min.css"
+    onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css';">
+  <link id="css-bs-icons" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css"
+    onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css';">
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script id="js-swal" src="./vendor/sweetalert2.min.js"
+    onerror="if(!this.dataset.fb){this.dataset.fb='1';var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/sweetalert2@11';document.head.appendChild(s);}"></script>
+  <script id="js-xlsx" src="./vendor/xlsx.full.min.js"
+    onerror="if(!this.dataset.fb){this.dataset.fb='1';var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';document.head.appendChild(s);}"></script>
+  <script id="js-chart" src="./vendor/chart.umd.min.js"
+    onerror="if(!this.dataset.fb){this.dataset.fb='1';var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js';document.head.appendChild(s);}"></script>
+
+  <style id="dynamicPrintStyle">
+    @media print { @page { size: A4 landscape; margin: 5mm 4mm; } }
+  </style>
+
+  <style>
+    body {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(254, 202, 202, 0.55), transparent 36%),
+        radial-gradient(circle at 88% 14%, rgba(191, 219, 254, 0.62), transparent 38%),
+        radial-gradient(circle at 52% 92%, rgba(221, 214, 254, 0.45), transparent 42%),
+        linear-gradient(160deg, #f8fafc 0%, #eef2ff 52%, #f1f5f9 100%);
+      background-attachment: fixed;
+      font-family: 'Kanit', 'Tahoma', 'Leelawadee UI', sans-serif;
+      padding: 12px 12px 115px 12px;
+      font-size: 16px;
+      color: #1e293b;
+    }
+    .card-container {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border-radius: 20px;
+      padding: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      max-width: 1320px;
+      margin: auto;
+    }
+    .clean-header-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      border-radius: 16px;
+      margin-bottom: 14px;
+    }
+    .header-title { color: #b91c1c; font-weight: 700; font-size: 1.35rem; display: flex; align-items: center; gap: 8px; }
+    .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    /* Liquid Glass Buttons */
+    .btn-glass {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-radius: 14px;
+      padding: 8px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      cursor: pointer;
+      backdrop-filter: blur(14px) saturate(180%);
+      -webkit-backdrop-filter: blur(14px) saturate(180%);
+      box-shadow:
+        0 6px 18px rgba(15, 23, 42, 0.07),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.85),
+        inset 0 -2px 6px rgba(255, 255, 255, 0.25);
+      transition: transform 0.18s ease, box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+    }
+    .btn-glass::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -65%;
+      width: 55%; height: 100%;
+      background: linear-gradient(115deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+      transform: skewX(-18deg);
+      transition: left 0.55s ease;
+      pointer-events: none;
+    }
+    .btn-glass:hover::before { left: 130%; }
+    .btn-glass:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.98);
+      box-shadow:
+        0 12px 24px rgba(15, 23, 42, 0.12),
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
+        inset 0 -2px 8px rgba(255, 255, 255, 0.35);
+    }
+    .btn-glass:active {
+      transform: translateY(0) scale(0.97);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08), inset 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+
+    .btn-save-solid {
+      background: linear-gradient(145deg, rgba(220, 38, 38, 0.86), rgba(153, 27, 27, 0.92));
+      color: #ffffff;
+      border-color: rgba(254, 202, 202, 0.65);
+      box-shadow: 0 8px 22px rgba(185, 28, 28, 0.28), inset 0 1.5px 1px rgba(255, 255, 255, 0.45);
+    }
+    .btn-save-solid:hover {
+      background: linear-gradient(145deg, rgba(239, 68, 68, 0.92), rgba(185, 28, 28, 0.96));
+      color: #ffffff;
+    }
+    .btn-glass-green {
+      background: linear-gradient(145deg, rgba(236, 253, 245, 0.78), rgba(167, 243, 208, 0.46));
+      color: #047857;
+      border-color: rgba(167, 243, 208, 0.85);
+    }
+    .btn-glass-blue {
+      background: linear-gradient(145deg, rgba(239, 246, 255, 0.80), rgba(191, 219, 254, 0.48));
+      color: #1d4ed8;
+      border-color: rgba(191, 219, 254, 0.88);
+    }
+    .btn-glass-purple {
+      background: linear-gradient(145deg, rgba(245, 243, 255, 0.80), rgba(221, 214, 254, 0.48));
+      color: #6d28d9;
+      border-color: rgba(221, 214, 254, 0.88);
+    }
+    .btn-glass-neutral {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(226, 232, 240, 0.50));
+      color: #334155;
+      border-color: rgba(255, 255, 255, 0.9);
+    }
+    .btn-glass-amber {
+      background: linear-gradient(145deg, rgba(255, 251, 235, 0.82), rgba(253, 230, 138, 0.48));
+      color: #b45309;
+      border-color: rgba(253, 230, 138, 0.88);
+    }
+    .btn-glass-danger {
+      background: linear-gradient(145deg, rgba(254, 242, 242, 0.80), rgba(254, 202, 202, 0.48));
+      color: #b91c1c;
+      border-color: rgba(254, 202, 202, 0.88);
+    }
+
+    .btn, .dropdown-toggle {
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 11px;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12); }
+    .btn:active { transform: scale(0.97); }
+    .dropdown-menu {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(16px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      border-radius: 14px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+      padding: 6px;
+    }
+    .dropdown-item { border-radius: 9px; font-weight: 500; }
+    .clean-footer-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-top: 24px; padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.66);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border-radius: 16px;
+    }
+
+    .floating-save-bar {
+      position: fixed; right: 20px; bottom: 20px; z-index: 1045;
+      display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14), inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+    }
+
+    .floating-stats-bar {
+      position: fixed; left: 20px; bottom: 20px; z-index: 1040;
+      width: min(620px, calc(100vw - 260px));
+      background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%); color: #1e293b; border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 14px 30px rgba(15, 23, 42, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.95); border-radius: 18px;
+      padding: 10px 14px;
+    }
+    .floating-stats-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.85rem; }
+    .floating-stats-title { font-weight: 600; color: #1e3a8a; display: inline-flex; align-items: center; gap: 6px; }
+    .floating-stats-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .fstat-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px; text-align: center; line-height: 1.2; }
+    .fstat-item span { display: block; font-size: 0.7rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fstat-item strong { display: block; font-size: 0.8rem; color: #b45309; margin-top: 2px; white-space: nowrap; }
+    .fstat-item.accent-qty strong { color: #0369a1; }
+    .fstat-item.accent-amt strong { color: #047857; }
+    .floating-stats-bar.is-collapsed .floating-stats-grid { display: none; }
+    .floating-stats-bar.is-collapsed .floating-stats-head { margin-bottom: 0; }
+
+    @media (max-width: 992px) {
+      .floating-stats-bar { left: 12px; right: 12px; bottom: 78px; width: auto; }
+      .floating-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    .agency-picker-wrap { position: relative; flex: 1 1 auto; }
+    .agency-dropdown-list {
+      position: absolute; top: 100%; left: 0; min-width: 520px; max-width: 680px; z-index: 1060;
+      max-height: 360px; overflow-y: auto; background: #fff; border: 1.5px solid #2563eb; border-top: none;
+      border-radius: 0 0 12px 12px; display: none;
+    }
+    .agency-dropdown-item {
+      padding: 8px 14px; cursor: pointer; border-bottom: 1px solid #f1f5f9;
+      display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 0.95rem;
+    }
+    .agency-dropdown-item:hover, .agency-dropdown-item.active { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+    .agency-license-badge {
+      font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; color: #1d4ed8;
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 8px; text-align: center;
+    }
+    .agency-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e293b; }
+
+    .upload-progress-wrap { display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+    .progress-gradient-wrap .progress-bar,
+    #uploadProgressBar {
+      background: linear-gradient(90deg, #0284c7 0%, #0ea5e9 45%, #10b981 100%) !important;
+      transition: width 0.25s ease;
+    }
+    .progress-center-label {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 0.82rem; font-weight: 700; color: #1e293b;
+      text-shadow: 0 0 6px rgba(255, 255, 255, 0.95); pointer-events: none; z-index: 2;
+    }
+
+    .net-status-bar { border-radius: 10px; padding: 10px 15px; font-weight: 600; margin-bottom: 15px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.95rem; background-color: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .net-status-bar.is-online { background-color: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+
+    .service-card { border-radius: 12px; border: 1px solid #cbd5e1; margin-bottom: 16px; background: #fff; overflow: hidden; }
+    .service-header { padding: 10px 16px; font-weight: 700; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .bg-h-ems { background-color: #fff7ed; color: #9a3412; border-bottom: 1px solid #fed7aa; }
+    .bg-h-reg { background-color: #fdf2f8; color: #9d174d; border-bottom: 1px solid #fbcfe8; }
+    .bg-h-par { background-color: #fefce8; color: #854d0e; border-bottom: 1px solid #fef08a; }
+    .bg-h-wor { background-color: #fff7ed; color: #c2410c; border-bottom: 1px solid #fed7aa; }
+    .bg-h-lca { background-color: #f1f5f9; color: #334155; border-bottom: 1px solid #cbd5e1; }
+    .service-body { padding: 12px 16px; }
+    .form-label-lg { font-size: 0.9rem; font-weight: 600; color: #475569; margin-bottom: 2px; }
+    .big-input { text-align: right; font-size: 1.15rem !important; font-weight: 700; height: 42px; border: 1.5px solid #cbd5e1; border-radius: 6px; }
+    .big-input:disabled { background-color: #f1f5f9 !important; color: #94a3b8 !important; }
+    .btn-del-row { color: #dc2626; font-size: 1.3rem; cursor: pointer; }
+
+    .btn-report { background-color: #1d4ed8; color: white; border: none; font-weight: 600; }
+    .report-card { background-color: #fff; border-radius: 12px; border: 1px solid #93c5fd; padding: 18px; margin-top: 25px; }
+    .analytics-card { background-color: #fff; border-radius: 12px; border: 1px solid #c4b5fd; padding: 20px; margin-top: 25px; }
+    .kpi-box { border-radius: 12px; padding: 14px; color: white; }
+    .analytics-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .analytics-matrix-wrap { max-height: 360px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .analytics-matrix-table { font-size: 0.86rem; margin-bottom: 0; white-space: nowrap; }
+    .analytics-matrix-table th { position: sticky; top: 0; background: #f5f3ff !important; color: #5b21b6 !important; z-index: 2; }
+    .svc-chip { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; margin: 1px; background: #ede9fe; color: #5b21b6; }
+
+    .report-table { font-size: 16px !important; line-height: 1.35; white-space: nowrap; color: #1e293b; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .report-table th { font-size: 16px !important; text-align: center; vertical-align: middle; padding: 6px 7px !important; border: 1px solid #cbd5e1 !important; font-weight: 700; }
+    .report-table td { border: 1px solid #e2e8f0 !important; padding: 5px 7px !important; }
+    .report-table tfoot td { font-weight: 700; border-top: 2px solid #94a3b8 !important; border-bottom: 2px solid #94a3b8 !important; }
+    .report-table-split th, .report-table-split td { font-size: 16px !important; padding: 6px 4px !important; text-align: center; vertical-align: middle; }
+    .report-page-chunk { margin-bottom: 18px; }
+    .report-page-meta { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; color: #1e3a8a; margin-bottom: 6px; }
+
+    .report-theme-daily th { background-color: #fef2f2 !important; color: #991b1b !important; border-color: #fca5a5 !important; }
+    .report-theme-daily tfoot td { background-color: #fff1f2 !important; color: #991b1b !important; }
+    .report-theme-monthly th { background-color: #eff6ff !important; color: #1e3a8a !important; border-color: #93c5fd !important; }
+    .report-theme-monthly tfoot td { background-color: #dbeafe !important; color: #1e3a8a !important; }
+    .report-theme-tnd th { background-color: #fffbeb !important; color: #92400e !important; border-color: #fcd34d !important; }
+    .report-theme-tnd tfoot td { background-color: #fef3c7 !important; color: #92400e !important; }
+
+    .form1-paper { width: 210mm; min-height: 297mm; margin: auto; background: #fff; padding: 7mm 8mm; color: #1e293b; box-sizing: border-box; border: 1px solid #94a3b8; font-variant-numeric: tabular-nums; }
+    .form1-title { text-align: center; font-size: 16px; font-weight: 700; color: #1e3a8a; }
+    .form1-sub { text-align: center; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .form1-meta { display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .form1-table { width: 100%; border-collapse: collapse; font-size: 16px; color: #1e293b; }
+    .form1-table th, .form1-table td { border: 1px solid #64748b; padding: 3px 6px; line-height: 1.3; vertical-align: middle; }
+    .form1-table th { background: #eff6ff; color: #1e3a8a; font-weight: 700; text-align: center; }
+    .form1-sign-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 10px; margin-top: 8px; font-size: 16px; line-height: 1.45; }
+    .form1-sign-box { border: 1px solid #64748b; padding: 6px 8px; background: #f8fafc; }
+
+    .major-paper { width: 210mm; min-height: 297mm; margin: auto; background: #ffffff; padding: 7mm 5mm; color: #1e293b; box-sizing: border-box; border: 1px solid #94a3b8; font-variant-numeric: tabular-nums; }
+    .major-title { text-align: center; font-size: 16px; font-weight: 700; color: #1e3a8a; margin-bottom: 2px; }
+    .major-sub { text-align: center; font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .major-table { width: 100%; border-collapse: collapse; font-size: 11px; color: #1e293b; table-layout: fixed; }
+    .major-table th { background-color: #eff6ff !important; color: #1e3a8a !important; font-size: 10.5px; font-weight: 700; text-align: center; vertical-align: middle; border: 1px solid #93c5fd; padding: 4px 2px; white-space: normal; line-height: 1.2; }
+    .major-table td { font-size: 10.5px; border: 1px solid #cbd5e1; padding: 3px 3px; color: #1e293b; white-space: nowrap; overflow: visible; text-overflow: clip; }
+    .major-table td.bg-qty { background-color: #f8fafc; font-weight: 500; }
+    .major-table td.bg-sum { background-color: #eff6ff; font-weight: 700; text-align: right; color: #1e3a8a; }
+    .major-table tfoot td { background-color: #dbeafe; color: #1e3a8a; font-size: 10.5px; font-weight: 700; border: 1px solid #93c5fd; padding: 4px 3px; white-space: nowrap; }
+
+    .p251-paper { width: 100%; max-width: 287mm; margin: auto; background: #ffffff; padding: 5mm 6mm; color: #1e293b; border: 1px solid #94a3b8; font-variant-numeric: tabular-nums; }
+    .p251-top-title { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; font-weight: 700; color: #1e3a8a; margin-bottom: 2px; }
+    .p251-sub-bar { display: grid; grid-template-columns: 1.2fr 0.8fr 1.2fr 0.5fr; align-items: center; font-size: 14px; font-weight: 700; border-top: 1.5px solid #64748b; border-bottom: 1.5px solid #64748b; padding: 3px 6px; margin-bottom: 4px; background: #f8fafc; }
+    .p251-table { width: 100%; border-collapse: collapse; font-size: 16px; color: #1e293b; }
+    .p251-table th, .p251-table td { border: 1px solid #64748b !important; padding: 4px 6px; vertical-align: middle; }
+    .p251-table th { background: #eff6ff !important; color: #1e3a8a; text-align: center; font-weight: 700; font-size: 16px; }
+    .p251-amt { text-align: right; font-weight: 700; color: #1d4ed8; }
+    .p251-center { text-align: center; }
+    .p251-note-gf { color: #dc2626; font-weight: 700; text-align: center; }
+    .p251-tfoot td { background: #dbeafe !important; color: #1e3a8a; font-weight: 700; font-size: 16px; }
+
+    @media print {
+      html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #ffffff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .card-container > :not(#reportSection), .floating-save-bar, .floating-stats-bar, .no-print, #reportSection .d-flex.no-print { display: none !important; }
+      .card-container { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; border: none !important; border-radius: 0 !important; }
+      #reportSection { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; }
+      #reportContent, #reportContent .table-responsive { width: 100% !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
+      .report-page-chunk { page-break-after: always; break-after: page; margin-bottom: 0 !important; }
+      .report-page-chunk:last-child { page-break-after: auto; break-after: auto; }
+      .report-page-meta { font-size: 13.5px !important; margin-bottom: 4px !important; color: #1e3a8a !important; }
+      .report-table, .report-table-split { width: 100% !important; table-layout: auto !important; white-space: nowrap !important; font-size: 13px !important; line-height: 1.32 !important; zoom: 1 !important; }
+      .report-table th, .report-table td, .report-table-split th, .report-table-split td { font-size: 13px !important; padding: 4.5px 4px !important; white-space: nowrap !important; }
+      .p251-paper { width: 100% !important; max-width: none !important; padding: 2mm 3mm !important; border: none !important; zoom: 0.88; }
+      .p251-table { width: 100% !important; table-layout: fixed !important; font-size: 16px !important; }
+      .p251-table th, .p251-table td { padding: 3px 3px !important; font-size: 16px !important; word-break: break-word; }
+      .form1-paper, .major-paper { width: 100% !important; max-width: 198mm !important; min-height: auto !important; padding: 3mm 4mm !important; border: none !important; box-sizing: border-box !important; }
+      .major-table { width: 100% !important; table-layout: fixed !important; font-size: 9.5px !important; }
+      .major-table th, .major-table td { padding: 2.5px 2px !important; font-size: 9.5px !important; }
+      thead { display: table-header-group; }
+      tfoot { display: table-row-group !important; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card-container">
+    <div class="clean-header-bar no-print">
+      <div class="d-flex justify-content-between align-items-center w-100 gap-2">
+        <div class="header-title"><i class="bi bi-mailbox2"></i> ระบบบันทึกรายได้เงินเชื่อ (Offline + Google Sheet Sync)</div>
+        <div class="dropdown">
+          <button type="button" class="btn-glass btn-glass-neutral px-2 py-2" data-bs-toggle="dropdown" title="ตั้งค่าเครื่องและ Google Sheet" aria-label="ตั้งค่า">
+            <i class="bi bi-gear-fill fs-5"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><button type="button" class="dropdown-item" onclick="openOperatorSettingsModal()"><i class="bi bi-person-badge me-2"></i>ตั้งค่าชื่อเครื่อง/ผู้บันทึก</button></li>
+            <li><button type="button" class="dropdown-item" onclick="openSheetSettingsModal()"><i class="bi bi-link-45deg me-2"></i>ตั้งค่า Sheet URL</button></li>
+          </ul>
+        </div>
+      </div>
+      <div class="action-group w-100">
+        <div class="dropdown">
+          <button type="button" class="btn-glass btn-glass-green dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-cloud-arrow-up-down"></i> Google Sheet</button>
+          <ul class="dropdown-menu">
+            <li><button type="button" class="dropdown-item text-success fw-semibold" onclick="syncLocalToGoogleSheet()"><i class="bi bi-cloud-upload me-2"></i>ส่งขึ้น Sheet</button></li>
+            <li><button type="button" class="dropdown-item text-primary fw-semibold" onclick="pullRecordsFromGoogleSheet(false)"><i class="bi bi-cloud-download me-2"></i>ดึงจาก Sheet</button></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><button type="button" class="dropdown-item text-warning-emphasis fw-semibold" onclick="openOutboxModal()"><i class="bi bi-send-check me-2"></i>คิวรอส่ง (Outbox) <span class="badge bg-warning text-dark ms-1" id="outboxMenuBadge">0</span></button></li>
+          </ul>
+        </div>
+
+        <button type="button" class="btn-glass btn-glass-amber" onclick="syncAgenciesToGoogleSheet()"><i class="bi bi-building-check"></i> ซิงค์รายชื่อ</button>
+
+        <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="triggerExcelImportCheck(this)">
+        <input type="file" id="agencyFileInput" accept=".xlsx, .xls, .csv, .json" style="display: none;" onchange="processAgencyImport(this)">
+        <div class="dropdown">
+          <button class="btn-glass btn-glass-blue dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-file-earmark-arrow-up"></i> Import</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><button type="button" class="dropdown-item" onclick="handleImportButtonClick()">Import ข้อมูลรายวัน (Excel/CSV)</button></li>
+            <li><button type="button" class="dropdown-item" onclick="document.getElementById('agencyFileInput').click()">Import รายชื่อหน่วยงาน</button></li>
+          </ul>
+        </div>
+
+        <button type="button" class="btn-glass btn-glass-neutral" onclick="confirmClearGrid()"><i class="bi bi-eraser"></i> ล้างฟอร์ม</button>
+        <button type="button" class="btn-glass btn-save-solid" onclick="preSubmitData()"><i class="bi bi-floppy"></i> บันทึกข้อมูล</button>
+      </div>
+    </div>
+
+    <div class="upload-progress-wrap no-print" id="uploadProgressWrap">
+      <div class="d-flex justify-content-between align-items-center mb-1 small fw-bold">
+        <span id="uploadProgressLabel">กำลังดำเนินการ...</span>
+        <span id="uploadProgressPct" class="text-primary d-none">0%</span>
+      </div>
+      <div class="progress progress-gradient-wrap" style="height: 22px; border-radius: 999px; background-color: #e2e8f0; position: relative; overflow: hidden;">
+        <div class="progress-bar progress-bar-striped progress-bar-animated" id="uploadProgressBar" style="width: 0%;"></div>
+        <span class="progress-center-label" id="uploadProgressCenterPct">0%</span>
+      </div>
+    </div>
+
+    <div class="net-status-bar no-print" id="netStatusBar">
+      <div><i class="bi bi-hdd-fill"></i> <span id="entryDateBanner">กรุณาเลือก "วันที่บันทึก (ระบุวัน)" ก่อนกรอกข้อมูล</span></div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge bg-secondary" id="netStateBadge">กำลังตรวจเน็ต...</span>
+        <span class="badge bg-primary" id="clientDeviceBadge">เครื่อง: -</span>
+        <span class="badge bg-danger d-none" id="dateLockBadge"></span>
+        <span class="badge bg-warning text-dark d-none" id="presenceAlertBadge"></span>
+        <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold py-0 px-2 d-none" id="outboxBadgeBtn" onclick="openOutboxModal()"><i class="bi bi-hourglass-split"></i> รอส่ง <span id="outboxBadgeCount">0</span></button>
+        <small id="sheetSyncStatus">Google Sheet: ยังไม่ได้ตั้งค่า URL</small>
+        <small id="dbRecordCount">ข้อมูลในระบบ: 0 รายการ</small>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3 bg-light p-3 rounded-3 border no-print">
+      <div class="col-md-3">
+        <label class="form-label fw-bold mb-1 text-danger">1. วันที่บันทึก (ระบุวัน) *</label>
+        <input type="date" class="form-control form-control-lg fw-bold border-danger" id="entryDate" onchange="onEntryDateChanged()">
+      </div>
+      <div class="col-md-5">
+        <label class="form-label fw-bold mb-1">2. ค้นหาหน่วยงาน / โหลดข้อมูลเพื่อแก้ไข</label>
+        <div class="input-group">
+          <div class="agency-picker-wrap">
+            <input type="text" class="form-control form-control-lg fw-bold" id="licenseNo"
+              placeholder="พิมพ์เลขที่ใบอนุญาตหรือชื่อหน่วยงาน..."
+              autocomplete="off"
+              onfocus="openAgencyDropdown()"
+              oninput="filterAgencyDropdown()"
+              onkeydown="onAgencyInputKeydown(event)">
+            <div class="agency-dropdown-list" id="agencyDropdownList"></div>
+          </div>
+          <button class="btn btn-outline-secondary fw-bold px-2" type="button" onclick="clearAgencySearch(true)"><i class="bi bi-x-lg"></i></button>
+          <button class="btn btn-warning fw-bold px-3 text-dark" type="button" onclick="loadDataForEdit()"><i class="bi bi-pencil-square"></i> โหลดแก้ไข</button>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-bold mb-1 text-primary">3. ประเภทรายงาน</label>
+        <div class="input-group">
+          <select class="form-select form-select-lg fw-bold text-primary" id="reportType" onchange="toggleReportInput()">
+            <option value="daily">📅 รายงานประจำวัน</option>
+            <option value="monthly">📊 รายงานสรุปประจำเดือน</option>
+            <option value="tnd">📊 รายงาน TND</option>
+            <option value="form1">📄 รายงาน ฟอร์ม 1 (A4 แนวตั้ง)</option>
+            <option value="major">🏢 ลูกค้ารายใหญ่ (A4 แนวตั้ง)</option>
+            <option value="p251">📋 รายงาน ป.251 (A4 แนวนอน)</option>
+          </select>
+          <select class="form-select form-select-lg fw-bold" id="entryMonthSelect" style="display: none; min-width: 130px;"></select>
+          <button class="btn btn-report px-3" type="button" onclick="fetchReport()"><i class="bi bi-search"></i> แสดง</button>
+        </div>
+      </div>
+      <input type="hidden" id="agencyName">
+    </div>
+
+    <div class="service-card no-print">
+      <div class="service-header bg-h-ems"><span>1. EMS ในประเทศ (ซอง / กล่อง)</span><button type="button" class="btn btn-sm btn-outline-danger" onclick="addRow('ems')">+ เพิ่ม EMS</button></div>
+      <div class="service-body"><div id="container-ems"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-reg"><span>2. R ลงทะเบียน / eCo-Post / R.ตปท.</span><button type="button" class="btn btn-sm btn-outline-danger" onclick="addRow('reg')">+ เพิ่ม ลงทะเบียน</button></div>
+      <div class="service-body"><div id="container-reg"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-par"><span>3. พัสดุในประเทศ</span><button type="button" class="btn btn-sm btn-outline-warning text-dark" onclick="addRow('parcel')">+ เพิ่ม พัสดุ</button></div>
+      <div class="service-body"><div id="container-parcel"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-wor"><span>4. EMS World (ซอง / กล่อง)</span><button type="button" class="btn btn-sm btn-outline-danger" onclick="addRow('world')">+ เพิ่ม EMS World</button></div>
+      <div class="service-body"><div id="container-world"></div></div>
+    </div>
+    <div class="service-card no-print">
+      <div class="service-header bg-h-lca"><span>5. LC/AO ธรรมดา (ในประเทศ / ต่างประเทศ)</span><button type="button" class="btn btn-sm btn-outline-secondary" onclick="addRow('lca')">+ เพิ่ม LC/AO</button></div>
+      <div class="service-body"><div id="container-lca"></div></div>
+    </div>
+
+    <div id="analyticsSection" class="analytics-card no-print" style="display: none;">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-2 border-bottom">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h5 class="fw-bold m-0" style="color: #6d28d9;">แดชบอร์ดวิเคราะห์ปริมาณงานและรายได้</h5>
+          <div class="analytics-tabs" id="analyticsModeTabs">
+            <button type="button" class="btn btn-sm btn-primary active" data-mode="month" onclick="setAnalyticsMode('month')">รายเดือน</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-mode="week" onclick="setAnalyticsMode('week')">รายสัปดาห์</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-mode="day" onclick="setAnalyticsMode('day')">รายวัน</button>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <label class="small fw-bold text-secondary mb-0">ช่วงปี (พ.ศ.):</label>
+          <input type="number" class="form-control form-control-sm fw-bold" id="chartYearStartBE" style="width:84px;" value="2560" min="2500" max="2600" onchange="populateAnalyticsYears(true)">
+          <span class="small fw-bold">-</span>
+          <input type="number" class="form-control form-control-sm fw-bold" id="chartYearEndBE" style="width:84px;" value="2570" min="2500" max="2600" onchange="populateAnalyticsYears(true)">
+          <select class="form-select form-select-sm fw-bold" id="chartYearSelect" style="width: auto;" onchange="populateAnalyticsMonths(); renderAnalyticsCharts();"></select>
+          <select class="form-select form-select-sm fw-bold" id="chartMonthSelect" style="width: auto; display: none;" onchange="renderAnalyticsCharts()"></select>
+          <select class="form-select form-select-sm fw-bold" id="chartMetricSelect" style="width: auto;" onchange="renderAnalyticsCharts()">
+            <option value="amount">ยอดเงิน (บาท)</option>
+            <option value="qty">จำนวนชิ้น</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('analyticsSection').style.display='none'">ปิด</button>
+        </div>
+      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-4"><div class="kpi-box" style="background:#059669;"><div>รายได้รวม</div><div class="fs-4 fw-bold" id="kpiTotalRev">0 ฿</div></div></div>
+        <div class="col-md-4"><div class="kpi-box" style="background:#2563eb;"><div>จำนวนชิ้นรวม</div><div class="fs-4 fw-bold" id="kpiTotalQty">0 ชิ้น</div></div></div>
+        <div class="col-md-4"><div class="kpi-box" style="background:#7c3aed;"><div>จำนวนวันที่มีการส่ง</div><div class="fs-4 fw-bold" id="kpiActiveDays">0 วัน</div></div></div>
+      </div>
+      <div style="height: 310px;" class="mb-3"><canvas id="trendChartCanvas"></canvas></div>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold m-0 text-dark" id="analyticsMatrixTitle">ตารางแยกบริการตามช่วงเวลา (วันไหนส่งบริการอะไรบ้าง)</h6>
+        <small class="text-muted" id="analyticsMatrixHint"></small>
+      </div>
+      <div class="analytics-matrix-wrap" id="analyticsMatrixWrap"></div>
+    </div>
